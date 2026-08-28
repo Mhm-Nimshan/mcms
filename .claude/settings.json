@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx @next/codemod@canary middleware-to-proxy .)",
+      "Bash(curl -s -i -c admin_cookies.txt -b admin_cookies.txt http://localhost:3000/dashboard --max-time 15 -o /dev/null -w \"dashboard HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -i -c admin_cookies.txt -b admin_cookies.txt http://localhost:3000/families --max-time 15 -o /dev/null -w \"families HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -i -c admin_cookies.txt -b admin_cookies.txt http://localhost:3000/families/register --max-time 15 -o /dev/null -w \"register HTTP %{http_code}\\\\n\")",
+      "Bash(rm -f web_cookies.txt)",
+      "Bash(curl -s -c web_cookies.txt -b web_cookies.txt -X POST http://localhost:4100/api/v1/auth/login -H 'Content-Type: application/json' -d '{\"email\":\"admin@mcms.local\",\"password\":\"Password123!\"}' -o /dev/null -w 'login HTTP %{http_code}\\\\n')",
+      "Bash(curl -s -c web_cookies.txt -b web_cookies.txt http://localhost:3000/dashboard --max-time 15 -o /tmp/dashboard.html -w \"dashboard HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -c web_cookies.txt -b web_cookies.txt http://localhost:3000/families --max-time 15 -o /tmp/families.html -w \"families HTTP %{http_code}\\\\n\")",
+      "Bash(curl -s -c web_cookies.txt -b web_cookies.txt http://localhost:3000/families/register --max-time 15 -o /tmp/register.html -w \"register HTTP %{http_code}\\\\n\")",
+      "PowerShell(Get-ChildItem \"$env:USERPROFILE\\\\AppData\\\\Local\\\\ms-playwright\" -ErrorAction SilentlyContinue | Select-Object Name)",
+      "Bash(curl -s -c web_cookies.txt -b web_cookies.txt 'http://localhost:4100/api/v1/finance/summary?from=__TRACKED_VAR__&to=__TRACKED_VAR__')",
+      "Bash(mkdir -p /tmp/backup_check)",
+      "Bash(mv \"src/app/\\(app\\)/collections\" /tmp/backup_check/collections_dir)",
+      "Bash(mv src/hooks/use-collections.ts /tmp/backup_check/use-collections.ts)",
+      "Bash(node -p \"require\\('./node_modules/zod/package.json'\\).version\")",
+      "Bash(node -p \"require\\('./node_modules/typescript/package.json'\\).version\")",
+      "Bash(node -p \"require\\('./node_modules/@hookform/resolvers/package.json'\\).version\")",
+      "Bash(node -p \"require\\('./node_modules/react-hook-form/package.json'\\).version\")",
+      "Bash(node -e \"console.log\\(require\\('./node_modules/zod/package.json'\\).version\\)\")",
+      "Bash(node -e \"console.log\\(require\\('./node_modules/react-hook-form/package.json'\\).version\\)\")",
+      "Bash(node -e \"console.log\\(require\\('./node_modules/@hookform/resolvers/package.json'\\).version\\)\")",
+      "Bash(node -e ' *)",
+      "Bash(xargs -I{} sh -c 'echo ==={}===; cat {}')",
+      "Bash(mv /tmp/backup_check/collections_dir \"src/app/\\(app\\)/collections\")",
+      "Bash(mv /tmp/backup_check/use-collections.ts src/hooks/use-collections.ts)",
+      "Bash(node -e \"require.resolve\\('zod'\\)\")",
+      "Bash(curl -s -c cookies.txt -X POST http://localhost:4100/api/v1/auth/login -H \"Content-Type: application/json\" -d '{\"email\":\"admin@mcms.local\",\"password\":\"Password123!\"}' -o login.json -w \"login status: %{http_code}\\\\n\")",
+      "Bash(curl -s -b cookies.txt http://localhost:3000/finance -o finance.html -w \"finance page status: %{http_code}\\\\n\")",
+      "Bash(rm -rf /e/tmp/baseline_tsc.txt /e/tmp/after_tsc.txt /tmp/backup_check 2>/dev/null; echo done)"
+    ],
+    "additionalDirectories": [
+      "\\tmp"
+    ]
+  }
+}

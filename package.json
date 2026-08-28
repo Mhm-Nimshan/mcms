@@ -1,0 +1,21 @@
+{
+  "name": "mcms",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter ./apps/* run dev",
+    "dev:api": "pnpm --filter @mcms/api run dev",
+    "dev:web": "pnpm --filter @mcms/web run dev",
+    "build": "pnpm --filter @mcms/shared run build && pnpm -r --filter ./apps/* run build",
+    "prisma:generate": "pnpm --filter @mcms/api run prisma:generate",
+    "prisma:migrate": "pnpm --filter @mcms/api run prisma:migrate",
+    "prisma:seed": "pnpm --filter @mcms/api run prisma:seed",
+    "prisma:studio": "pnpm --filter @mcms/api run prisma:studio",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@11.0.9"
+}

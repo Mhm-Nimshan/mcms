@@ -1,0 +1,612 @@
+// Mosque Community Management System — database schema.
+// Enum string values MUST match packages/shared/src/enums.ts exactly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  SUPER_ADMIN
+  MOSQUE_ADMIN
+  REGISTRATION_OFFICER
+  FINANCE_OFFICER
+  VIEWER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  WIDOWED
+  DIVORCED
+}
+
+enum RelationshipType {
+  HEAD
+  WIFE
+  HUSBAND
+  SON
+  DAUGHTER
+  PARENT
+  SIBLING
+  OTHER
+}
+
+enum SeparationReason {
+  MARRIAGE
+  SEPARATE_HOUSEHOLD
+  DECEASED
+  RELOCATED
+  OTHER
+}
+
+enum HomeOwnershipType {
+  OWN
+  RENTED
+  LIVING_WITH_FAMILY
+  OTHER
+}
+
+enum UtilityType {
+  ELECTRICITY
+  WATER
+  TOILET
+  GAS
+  INTERNET
+}
+
+enum EducationCategory {
+  MADRASAH
+  VOCATIONAL_TRAINING
+  HIGHER_STUDIES
+  SELF_EMPLOYMENT_GRANT
+}
+
+enum WelfareCategory {
+  WIDOW
+  DISABILITY
+  CHRONIC_ILLNESS
+  ORPHAN
+  ELDERLY
+  OTHER
+}
+
+enum WelfareSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DocumentCategory {
+  NIC_COPY
+  INCOME_PROOF
+  MEDICAL_REPORT
+  PHOTO
+  OTHER
+}
+
+enum PaymentMethod {
+  CASH
+  BANK
+  CHEQUE
+  ONLINE
+}
+
+enum PaymentStatus {
+  COMPLETED
+  CANCELLED
+  REVERSED
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+// ---------- Core / tenancy ----------
+
+model Mosque {
+  id             String   @id @default(uuid())
+  name           String
+  registrationNo String?
+  address        String?
+  phone          String?
+  email          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users              User[]
+  gnDivisions        GnDivision[]
+  persons            Person[]
+  families           Family[]
+  collectionTypes    CollectionType[]
+  collectionPayments CollectionPayment[]
+  accounts           Account[]
+  cashTransactions   CashTransaction[]
+  dailyCashClosings  DailyCashClosing[]
+  documents          Document[]
+  auditLogs          AuditLog[]
+  duesPledges        FamilyDuesPledge[]
+
+  @@map("mosques")
+}
+
+model User {
+  id               String    @id @default(uuid())
+  mosqueId         String?
+  mosque           Mosque?   @relation(fields: [mosqueId], references: [id])
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  role             Role
+  isActive         Boolean   @default(true)
+  refreshTokenHash String?
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  auditLogs               AuditLog[]          @relation("AuditActor")
+  collectedPayments       CollectionPayment[] @relation("CollectedBy")
+  approvedFamilyHistories FamilyHistory[]     @relation("ApprovedBy")
+  closedCashDays          DailyCashClosing[]  @relation("ClosedBy")
+  uploadedDocuments       Document[]          @relation("UploadedBy")
+  createdCashTransactions CashTransaction[]   @relation("CashTxCreatedBy")
+
+  @@index([mosqueId])
+  @@map("users")
+}
+
+model GnDivision {
+  id         String   @id @default(uuid())
+  mosqueId   String
+  mosque     Mosque   @relation(fields: [mosqueId], references: [id])
+  name       String
+  code       String?
+  dsDivision String
+  district   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  familyAddresses FamilyAddress[]
+
+  @@unique([mosqueId, name])
+  @@index([mosqueId])
+  @@map("gn_divisions")
+}
+
+// ---------- Person registry ----------
+
+model Person {
+  id       String @id @default(uuid())
+  mosqueId String
+  mosque   Mosque @relation(fields: [mosqueId], references: [id])
+
+  fullName       String
+  // Lowercased/punctuation-stripped fullName, used only for the (name+dob)
+  // fuzzy duplicate-check signal alongside the NIC/phone blind index.
+  normalizedName String
+  gender         Gender
+  dob            DateTime       @db.Date
+  maritalStatus  MaritalStatus?
+
+  // --- Encrypted fields (AES-256-GCM ciphertext blobs; see EncryptionService) ---
+  nicEncrypted            String
+  contactNumberEncrypted  String
+  whatsappNumberEncrypted String?
+  monthlyIncomeEncrypted  String?
+  medicalNotesEncrypted   String?
+
+  // --- Blind indexes (HMAC-SHA256) for exact-match lookup without decrypting ---
+  nicHash   String @unique
+  phoneHash String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  familyMemberships     FamilyMember[]
+  familyHistories       FamilyHistory[]        @relation("HistorySubject")
+  educationRequirements EducationRequirement[]
+  welfareRecords        WelfareRecord[]
+  documents             Document[]
+  collectionPayments    CollectionPayment[]
+
+  @@index([mosqueId])
+  @@index([phoneHash])
+  @@index([normalizedName, dob])
+  @@map("persons")
+}
+
+// ---------- Family / household ----------
+
+model Family {
+  id               String   @id @default(uuid())
+  mosqueId         String
+  mosque           Mosque   @relation(fields: [mosqueId], references: [id])
+  registrationCode String   @unique // FAM-YYYY-XXXXXX
+  isActive         Boolean  @default(true)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  members               FamilyMember[]
+  address               FamilyAddress?
+  financialProfile      FamilyFinancialProfile?
+  educationRequirements EducationRequirement[]
+  welfareRecords        WelfareRecord[]
+  documents             Document[]
+  collectionPayments    CollectionPayment[]
+  historiesAsPrevious   FamilyHistory[]         @relation("PreviousFamily")
+  historiesAsNew        FamilyHistory[]         @relation("NewFamily")
+  duesPledges           FamilyDuesPledge[]
+
+  @@index([mosqueId])
+  @@map("families")
+}
+
+// Application layer guarantees at most one isCurrent=true row per personId
+// (enforced inside the atomic family-transfer transaction) — not expressible
+// as a Postgres partial unique index via the Prisma schema DSL directly.
+model FamilyMember {
+  id               String            @id @default(uuid())
+  familyId         String
+  family           Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  personId         String
+  person           Person            @relation(fields: [personId], references: [id])
+  relationship     RelationshipType
+  isHead           Boolean           @default(false)
+  isCurrent        Boolean           @default(true)
+  dateJoined       DateTime          @default(now())
+  dateLeft         DateTime?
+  separationReason SeparationReason?
+  separationNotes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([familyId, personId, dateJoined])
+  @@index([personId, isCurrent])
+  @@index([familyId, isCurrent])
+  @@map("family_members")
+}
+
+// Immutable event log for the "existing person -> new household" transfer.
+model FamilyHistory {
+  id               String           @id @default(uuid())
+  personId         String
+  person           Person           @relation("HistorySubject", fields: [personId], references: [id])
+  previousFamilyId String?
+  previousFamily   Family?          @relation("PreviousFamily", fields: [previousFamilyId], references: [id])
+  newFamilyId      String
+  newFamily        Family           @relation("NewFamily", fields: [newFamilyId], references: [id])
+  reason           SeparationReason
+  notes            String?
+  approvedById     String
+  approvedBy       User             @relation("ApprovedBy", fields: [approvedById], references: [id])
+  createdAt        DateTime         @default(now())
+
+  @@index([personId])
+  @@index([newFamilyId])
+  @@map("family_histories")
+}
+
+model FamilyAddress {
+  id           String     @id @default(uuid())
+  familyId     String     @unique
+  family       Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  gnDivisionId String
+  gnDivision   GnDivision @relation(fields: [gnDivisionId], references: [id])
+  dsDivision   String
+  district     String
+  houseAddress String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([gnDivisionId])
+  @@map("family_addresses")
+}
+
+// Wizard step 3: Financials & Housing Facilities.
+// `disposableIncome` is a derived value (monthlyIncome - monthlyExpenditure),
+// computed on read rather than stored, so it never drifts from its inputs.
+model FamilyFinancialProfile {
+  id                 String            @id @default(uuid())
+  familyId           String            @unique
+  family             Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  monthlyIncome      Decimal           @db.Decimal(12, 2)
+  monthlyExpenditure Decimal           @db.Decimal(12, 2)
+  homeOwnership      HomeOwnershipType
+  utilities          UtilityType[]
+  appliances         String[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@map("family_financial_profiles")
+}
+
+// ---------- Wizard steps 5 & 6 ----------
+
+model EducationRequirement {
+  id              String            @id @default(uuid())
+  familyId        String
+  family          Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  personId        String
+  person          Person            @relation(fields: [personId], references: [id])
+  category        EducationCategory
+  details         String?
+  requestedAmount Decimal?          @db.Decimal(12, 2)
+  isFulfilled     Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([familyId])
+  @@index([personId])
+  @@map("education_requirements")
+}
+
+model WelfareRecord {
+  id             String           @id @default(uuid())
+  familyId       String
+  family         Family           @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  personId       String
+  person         Person           @relation(fields: [personId], references: [id])
+  category       WelfareCategory
+  severity       WelfareSeverity?
+  // Encrypted like Person.medicalNotesEncrypted — sensitive welfare notes.
+  notesEncrypted String?
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([familyId])
+  @@index([personId])
+  @@map("welfare_records")
+}
+
+// ---------- Documents (wizard step 7) ----------
+
+model Document {
+  id               String           @id @default(uuid())
+  mosqueId         String
+  mosque           Mosque           @relation(fields: [mosqueId], references: [id])
+  familyId         String?
+  family           Family?          @relation(fields: [familyId], references: [id], onDelete: SetNull)
+  personId         String?
+  person           Person?          @relation(fields: [personId], references: [id], onDelete: SetNull)
+  category         DocumentCategory
+  originalFilename String
+  storedFilename   String
+  mimeType         String
+  sizeBytes        Int
+  description      String?
+  uploadedById     String
+  uploadedBy       User             @relation("UploadedBy", fields: [uploadedById], references: [id])
+  createdAt        DateTime         @default(now())
+
+  @@index([mosqueId])
+  @@index([familyId])
+  @@index([personId])
+  @@map("documents")
+}
+
+// ---------- Collections ----------
+
+model CollectionType {
+  id          String   @id @default(uuid())
+  mosqueId    String
+  mosque      Mosque   @relation(fields: [mosqueId], references: [id])
+  name        String
+  code        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Which ledger account a payment of this type credits, so recording a
+  // payment can auto-post the matching double-entry CashTransaction.
+  defaultIncomeAccountId String?
+  defaultIncomeAccount   Account? @relation("CollectionTypeIncomeAccount", fields: [defaultIncomeAccountId], references: [id])
+
+  payments    CollectionPayment[]
+  duesPledges FamilyDuesPledge[]
+
+  @@unique([mosqueId, code])
+  @@map("collection_types")
+}
+
+// Never hard-deleted — cancel/reverse only, per the immutable-ledger requirement.
+model CollectionPayment {
+  id               String         @id @default(uuid())
+  mosqueId         String
+  mosque           Mosque         @relation(fields: [mosqueId], references: [id])
+  collectionTypeId String
+  collectionType   CollectionType @relation(fields: [collectionTypeId], references: [id])
+  familyId         String?
+  family           Family?        @relation(fields: [familyId], references: [id])
+  personId         String?
+  person           Person?        @relation(fields: [personId], references: [id])
+  amount           Decimal        @db.Decimal(12, 2)
+  paymentMethod    PaymentMethod
+  status           PaymentStatus  @default(COMPLETED)
+  paidAt           DateTime       @default(now())
+  notes            String?
+  collectedById    String
+  collectedBy      User           @relation("CollectedBy", fields: [collectedById], references: [id])
+  cancelledReason  String?
+  cancelledAt      DateTime?
+
+  // A REVERSED payment is linked to the reversing entry (a new, negative-effect
+  // record) instead of being deleted — this is the "reversalOf" self-relation.
+  reversalOfId String?            @unique
+  reversalOf   CollectionPayment? @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   CollectionPayment? @relation("Reversal")
+
+  receipt          Receipt?
+  cashTransactions CashTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mosqueId, status])
+  @@index([familyId])
+  @@index([personId])
+  @@map("collection_payments")
+}
+
+model Receipt {
+  id                  String            @id @default(uuid())
+  receiptNumber       String            @unique // MCR-YYYY-XXXXXX
+  collectionPaymentId String            @unique
+  collectionPayment   CollectionPayment @relation(fields: [collectionPaymentId], references: [id])
+  issuedAt            DateTime          @default(now())
+
+  @@map("receipts")
+}
+
+// A family's standing monthly commitment for a given collection type (e.g.
+// "Palli Vari" — the monthly mosque due). One row per (family, type); the
+// amount is updated in place rather than versioned since there's no
+// requirement to keep a history of past pledge amounts. Paid-vs-pending is
+// derived at read time by comparing CollectionPayment rows against this.
+model FamilyDuesPledge {
+  id               String         @id @default(uuid())
+  mosqueId         String
+  mosque           Mosque         @relation(fields: [mosqueId], references: [id])
+  familyId         String
+  family           Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  collectionTypeId String
+  collectionType   CollectionType @relation(fields: [collectionTypeId], references: [id])
+  monthlyAmount    Decimal        @db.Decimal(12, 2)
+  // The month this pledge starts applying from (day-of-month is ignored —
+  // only year/month are meaningful). Months before this are never "pending".
+  effectiveFrom    DateTime
+  isActive         Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([familyId, collectionTypeId])
+  @@index([mosqueId, collectionTypeId])
+  @@map("family_dues_pledges")
+}
+
+// ---------- Finance / double-entry ledger ----------
+
+model Account {
+  id              String      @id @default(uuid())
+  mosqueId        String
+  mosque          Mosque      @relation(fields: [mosqueId], references: [id])
+  name            String
+  code            String
+  type            AccountType
+  // Marks internal bank<->cash transfer accounts so their movements are
+  // excluded from income/expense totals per the spec.
+  isInternal      Boolean     @default(false)
+  parentAccountId String?
+  parentAccount   Account?    @relation("AccountHierarchy", fields: [parentAccountId], references: [id])
+  childAccounts   Account[]   @relation("AccountHierarchy")
+  isActive        Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  debitTransactions            CashTransaction[] @relation("DebitAccount")
+  creditTransactions           CashTransaction[] @relation("CreditAccount")
+  collectionTypesUsingAsIncome CollectionType[]  @relation("CollectionTypeIncomeAccount")
+
+  @@unique([mosqueId, code])
+  @@map("accounts")
+}
+
+// Double-entry: every transaction debits one account and credits another.
+// Never deleted — only CANCELLED/REVERSED via a linked reversal entry.
+model CashTransaction {
+  id                  String             @id @default(uuid())
+  mosqueId            String
+  mosque              Mosque             @relation(fields: [mosqueId], references: [id])
+  debitAccountId      String
+  debitAccount        Account            @relation("DebitAccount", fields: [debitAccountId], references: [id])
+  creditAccountId     String
+  creditAccount       Account            @relation("CreditAccount", fields: [creditAccountId], references: [id])
+  amount              Decimal            @db.Decimal(12, 2)
+  date                DateTime           @default(now())
+  description         String
+  isInternalTransfer  Boolean            @default(false)
+  collectionPaymentId String?
+  collectionPayment   CollectionPayment? @relation(fields: [collectionPaymentId], references: [id])
+  status              PaymentStatus      @default(COMPLETED)
+
+  reversalOfId String?          @unique
+  reversalOf   CashTransaction? @relation("TxReversal", fields: [reversalOfId], references: [id])
+  reversedBy   CashTransaction? @relation("TxReversal")
+
+  createdById String
+  createdBy   User     @relation("CashTxCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([mosqueId, date])
+  @@index([collectionPaymentId])
+  @@map("cash_transactions")
+}
+
+// Once created, locks further postings for that mosque+date at the service layer.
+model DailyCashClosing {
+  id             String   @id @default(uuid())
+  mosqueId       String
+  mosque         Mosque   @relation(fields: [mosqueId], references: [id])
+  date           DateTime @db.Date
+  openingBalance Decimal  @db.Decimal(12, 2)
+  totalReceipts  Decimal  @db.Decimal(12, 2)
+  totalPayments  Decimal  @db.Decimal(12, 2)
+  closingBalance Decimal  @db.Decimal(12, 2)
+  isLocked       Boolean  @default(true)
+  notes          String?
+  closedById     String
+  closedBy       User     @relation("ClosedBy", fields: [closedById], references: [id])
+  createdAt      DateTime @default(now())
+
+  @@unique([mosqueId, date])
+  @@map("daily_cash_closings")
+}
+
+// Generic atomic counter backing human-readable serials, e.g. id="FAM-2026"
+// or id="MCR-2026", incremented inside the owning $transaction.
+model SequenceCounter {
+  id    String @id
+  value Int    @default(0)
+
+  @@map("sequence_counters")
+}
+
+// ---------- Audit ----------
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  mosqueId    String?
+  mosque      Mosque?  @relation(fields: [mosqueId], references: [id])
+  actorId     String?
+  actor       User?    @relation("AuditActor", fields: [actorId], references: [id])
+  action      String
+  entityType  String
+  entityId    String?
+  beforeState Json?
+  afterState  Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([mosqueId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

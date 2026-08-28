@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mcms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mcms
+      POSTGRES_PASSWORD: mcms_dev_password
+      POSTGRES_DB: mcms
+    ports:
+      - "5433:5432"
+    volumes:
+      - mcms_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcms -d mcms"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer:latest
+    container_name: mcms-adminer
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+
+volumes:
+  mcms_postgres_data:
