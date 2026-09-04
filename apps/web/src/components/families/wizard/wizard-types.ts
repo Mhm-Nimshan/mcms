@@ -17,6 +17,7 @@ export interface PersonDraft {
   gender: Gender;
   dob: string; // yyyy-mm-dd, from <input type="date">
   maritalStatus?: MaritalStatus;
+  areaName?: string;
   contactNumber: string;
   whatsappNumber?: string;
   monthlyIncome?: number;
@@ -57,7 +58,7 @@ export interface DocumentDraft {
 }
 
 export interface AddressDraft {
-  gnDivisionId: string;
+  gnDivisionName: string;
   dsDivision: string;
   district: string;
   houseAddress: string;

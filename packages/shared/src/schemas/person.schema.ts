@@ -29,6 +29,7 @@ export const personInputSchema = z.object({
   gender: z.enum(GENDERS),
   dob: z.coerce.date(),
   maritalStatus: z.enum(MARITAL_STATUSES).optional(),
+  areaName: z.string().trim().max(200).optional(),
   contactNumber: phoneSchema,
   whatsappNumber: optionalPhoneSchema,
   monthlyIncome: z.coerce.number().nonnegative().optional(),

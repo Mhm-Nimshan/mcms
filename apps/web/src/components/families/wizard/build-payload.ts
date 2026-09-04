@@ -8,6 +8,7 @@ function personDraftToInput(draft: PersonDraft) {
     gender: draft.gender,
     dob: draft.dob,
     maritalStatus: draft.maritalStatus,
+    areaName: draft.areaName || undefined,
     contactNumber: draft.contactNumber,
     whatsappNumber: draft.whatsappNumber || undefined,
     monthlyIncome: draft.monthlyIncome,

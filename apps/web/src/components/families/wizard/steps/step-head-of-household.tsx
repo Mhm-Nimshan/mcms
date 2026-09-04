@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import type { SeparationReason } from "@mcms/shared";
+import { ApiError } from "@/lib/api-client";
 import { useSearchDuplicate } from "@/hooks/use-persons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,11 +41,15 @@ export function StepHeadOfHousehold({
       toast.error("Enter an NIC or phone number to search");
       return;
     }
-    const result = await search.mutateAsync({ nic: nic || undefined, phone: phone || undefined });
-    if (result) {
-      setModalOpen(true);
-    } else {
-      setShowNewPersonForm(true);
+    try {
+      const result = await search.mutateAsync({ nic: nic || undefined, phone: phone || undefined });
+      if (result) {
+        setModalOpen(true);
+      } else {
+        setShowNewPersonForm(true);
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Search failed");
     }
   }
 

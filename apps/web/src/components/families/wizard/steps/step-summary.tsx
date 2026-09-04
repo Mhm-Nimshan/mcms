@@ -71,6 +71,7 @@ export function StepSummary({
           <CardTitle className="text-base">Address</CardTitle>
         </CardHeader>
         <CardContent>
+          <SummaryRow label="GN Division" value={state.address?.gnDivisionName ?? "—"} />
           <SummaryRow label="DS Division" value={state.address?.dsDivision ?? "—"} />
           <SummaryRow label="District" value={state.address?.district ?? "—"} />
           <SummaryRow label="House address" value={state.address?.houseAddress ?? "—"} />

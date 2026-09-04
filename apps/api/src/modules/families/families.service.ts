@@ -274,10 +274,25 @@ export class FamiliesService {
       }
 
       // --- Step 2: address ---
+      // GN Division is typed free-text on the wizard rather than picked from
+      // a dropdown; find-or-create the master GnDivision row by name so the
+      // FK/reporting join (family.entity.ts gnDivisionName) still works.
+      const gnDivisionName = dto.address.gnDivisionName.trim();
+      const gnDivision = await tx.gnDivision.upsert({
+        where: { mosqueId_name: { mosqueId, name: gnDivisionName } },
+        update: {},
+        create: {
+          mosqueId,
+          name: gnDivisionName,
+          dsDivision: dto.address.dsDivision,
+          district: dto.address.district,
+        },
+      });
+
       await tx.familyAddress.create({
         data: {
           familyId: family.id,
-          gnDivisionId: dto.address.gnDivisionId,
+          gnDivisionId: gnDivision.id,
           dsDivision: dto.address.dsDivision,
           district: dto.address.district,
           houseAddress: dto.address.houseAddress,

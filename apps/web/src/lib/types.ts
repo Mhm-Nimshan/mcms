@@ -39,6 +39,7 @@ export interface PersonResponse {
   gender: Gender;
   dob: string;
   maritalStatus: MaritalStatus | null;
+  areaName: string | null;
   nic: string;
   contactNumber: string;
   whatsappNumber: string | null;

@@ -21,6 +21,7 @@ export function FamilyTreeTab({ family }: { family: FamilyProfile }) {
               <p className="text-sm text-muted-foreground">
                 NIC {member.person.nic} · {member.person.gender} ·{" "}
                 {new Date(member.person.dob).toLocaleDateString()}
+                {member.person.areaName ? ` · ${member.person.areaName}` : ""}
               </p>
             </div>
             <div className="text-sm text-muted-foreground">

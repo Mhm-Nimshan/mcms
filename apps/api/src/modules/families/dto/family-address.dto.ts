@@ -1,9 +1,10 @@
-import { IsString, IsUUID, MinLength } from "class-validator";
+import { IsString, MinLength } from "class-validator";
 
 /** Step 2: Address & Master GN Division. */
 export class FamilyAddressDto {
-  @IsUUID()
-  gnDivisionId!: string;
+  @IsString()
+  @MinLength(1)
+  gnDivisionName!: string;
 
   @IsString()
   @MinLength(1)

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import { RELATIONSHIP_TYPES, type RelationshipType } from "@mcms/shared";
+import { ApiError } from "@/lib/api-client";
 import { useSearchDuplicate } from "@/hooks/use-persons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,18 +44,22 @@ export function MemberRow({
       return;
     }
     const isPhoneLike = /^[0-9+]{7,}$/.test(query.trim());
-    const result = await search.mutateAsync(
-      isPhoneLike ? { phone: query.trim() } : { nic: query.trim() },
-    );
-    if (result) {
-      onChange({
-        ...member,
-        ref: { mode: "EXISTING", personId: result.person.id, displayName: result.person.fullName },
-      });
-      setSearching(false);
-      toast.success(`Attached ${result.person.fullName}`);
-    } else {
-      toast.error("No matching person found — switch to “New person” to register them");
+    try {
+      const result = await search.mutateAsync(
+        isPhoneLike ? { phone: query.trim() } : { nic: query.trim() },
+      );
+      if (result) {
+        onChange({
+          ...member,
+          ref: { mode: "EXISTING", personId: result.person.id, displayName: result.person.fullName },
+        });
+        setSearching(false);
+        toast.success(`Attached ${result.person.fullName}`);
+      } else {
+        toast.error("No matching person found — switch to “New person” to register them");
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Search failed");
     }
   }
 

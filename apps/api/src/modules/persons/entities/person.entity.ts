@@ -21,6 +21,7 @@ export class PersonEntity {
   @Expose() gender!: Gender;
   @Expose() dob!: Date;
   @Expose() maritalStatus!: MaritalStatus | null;
+  @Expose() areaName!: string | null;
   @Expose() createdAt!: Date;
   @Expose() updatedAt!: Date;
 

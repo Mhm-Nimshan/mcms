@@ -41,6 +41,11 @@ export class UpdatePersonDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
+  areaName?: string;
+
+  @IsOptional()
+  @IsString()
   contactNumber?: string;
 
   @IsOptional()

@@ -7,13 +7,6 @@ import { useGnDivisions } from "@/hooks/use-gn-divisions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Form,
   FormControl,
   FormField,
@@ -22,7 +15,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { WizardState } from "../wizard-types";
 
 export function StepAddress({
@@ -34,11 +26,11 @@ export function StepAddress({
   onNext: (patch: Partial<WizardState>) => void;
   onBack: () => void;
 }) {
-  const { data: gnDivisions, isLoading } = useGnDivisions();
+  const { data: gnDivisions } = useGnDivisions();
   const form = useForm<FamilyAddressInput>({
     resolver: zodResolver(familyAddressSchema),
     defaultValues: state.address ?? {
-      gnDivisionId: "",
+      gnDivisionName: "",
       dsDivision: "",
       district: "",
       houseAddress: "",
@@ -56,38 +48,18 @@ export function StepAddress({
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
-              name="gnDivisionId"
+              name="gnDivisionName"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>GN Division</FormLabel>
-                  {isLoading ? (
-                    <Skeleton className="h-9 w-full" />
-                  ) : (
-                    <Select
-                      value={field.value}
-                      onValueChange={(v) => {
-                        field.onChange(v);
-                        const division = gnDivisions?.find((g) => g.id === v);
-                        if (division) {
-                          form.setValue("dsDivision", division.dsDivision);
-                          form.setValue("district", division.district);
-                        }
-                      }}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select GN Division" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {gnDivisions?.map((division) => (
-                          <SelectItem key={division.id} value={division.id}>
-                            {division.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
+                  <FormControl>
+                    <Input placeholder="e.g. Gonawala North" list="gn-division-suggestions" {...field} />
+                  </FormControl>
+                  <datalist id="gn-division-suggestions">
+                    {gnDivisions?.map((division) => (
+                      <option key={division.id} value={division.name} />
+                    ))}
+                  </datalist>
                   <FormMessage />
                 </FormItem>
               )}

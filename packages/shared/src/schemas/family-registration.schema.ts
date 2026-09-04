@@ -35,7 +35,7 @@ export type ExistingPersonAction = z.infer<typeof existingPersonActionSchema>;
 
 // --- Step 2: Address & Master GN Division ---
 export const familyAddressSchema = z.object({
-  gnDivisionId: z.string().uuid("Select a GN Division"),
+  gnDivisionName: z.string().trim().min(1, "Enter a GN Division"),
   dsDivision: z.string().trim().min(1),
   district: z.string().trim().min(1),
   houseAddress: z.string().trim().min(1, "House address is required"),

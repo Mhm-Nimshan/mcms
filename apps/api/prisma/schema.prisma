@@ -203,6 +203,9 @@ model Person {
   gender         Gender
   dob            DateTime       @db.Date
   maritalStatus  MaritalStatus?
+  // Free-text neighborhood/locality name (e.g. "Gonawala", "Saliyapura"),
+  // distinct from the family's formal GN Division/DS Division/District.
+  areaName       String?
 
   // --- Encrypted fields (AES-256-GCM ciphertext blobs; see EncryptionService) ---
   nicEncrypted            String

@@ -38,6 +38,16 @@ export function PersonFormFields({
       </div>
 
       <div>
+        <Label>Area name (optional)</Label>
+        <Input
+          className="mt-1"
+          placeholder="e.g. Gonawala, Saliyapura"
+          value={value.areaName ?? ""}
+          onChange={(e) => set("areaName", e.target.value)}
+        />
+      </div>
+
+      <div>
         <Label>NIC</Label>
         <Input
           className="mt-1"

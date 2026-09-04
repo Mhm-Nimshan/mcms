@@ -9,6 +9,7 @@ export interface PersonPlaintextInput {
   gender: Gender;
   dob: Date;
   maritalStatus?: MaritalStatus | null;
+  areaName?: string | null;
   nic: string;
   contactNumber: string;
   whatsappNumber?: string | null;
@@ -38,6 +39,7 @@ export class PersonCryptoMapper {
       gender: input.gender,
       dob: input.dob,
       maritalStatus: input.maritalStatus ?? null,
+      areaName: input.areaName ?? null,
       nicEncrypted: this.encryption.encrypt(input.nic, "nic"),
       nicHash: this.blindIndex.hashNic(input.nic),
       contactNumberEncrypted: this.encryption.encrypt(input.contactNumber, "contactNumber"),
@@ -64,6 +66,7 @@ export class PersonCryptoMapper {
     if (input.gender !== undefined) data.gender = input.gender;
     if (input.dob !== undefined) data.dob = input.dob;
     if (input.maritalStatus !== undefined) data.maritalStatus = input.maritalStatus;
+    if (input.areaName !== undefined) data.areaName = input.areaName;
 
     if (input.nic !== undefined) {
       data.nicEncrypted = this.encryption.encrypt(input.nic, "nic");

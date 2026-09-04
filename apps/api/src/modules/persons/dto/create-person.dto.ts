@@ -37,6 +37,11 @@ export class CreatePersonDto {
   @IsEnum(MaritalStatus)
   maritalStatus?: MaritalStatus;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  areaName?: string;
+
   @IsString()
   contactNumber!: string;
 
