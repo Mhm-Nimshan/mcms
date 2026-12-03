@@ -67,7 +67,7 @@ jobs:
           exclude: |
             **/.git*
             **/.git*/**
-            **/node_modules/**
+            node_modules/**
             tmp/**
 
       - name: Restart the app

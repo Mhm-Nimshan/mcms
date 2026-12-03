@@ -152,7 +152,9 @@ const serverPackage = {
   engines: { node: ">=20.9" },
   scripts: {
     start: "node server.js",
-    postinstall: "prisma generate --schema prisma/schema.prisma",
+    // No "postinstall": the hosting panel runs npm from a folder that is not the
+    // app root, so a relative schema path fails there. server.js generates the
+    // Prisma client at start-up with an absolute path instead.
     migrate: "prisma migrate deploy --schema prisma/schema.prisma",
     seed: "node scripts/seed-production.js",
   },

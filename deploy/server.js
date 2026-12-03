@@ -14,6 +14,7 @@
  *   RUN_MIGRATIONS=true  apply pending Prisma migrations before listening
  *   RUN_SEED=true        run scripts/seed-production.js (see its header)
  */
+const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
@@ -38,6 +39,34 @@ function assertDependenciesInstalled() {
   if (missing.length > 0) {
     console.error(`[startup] Dependencies are not installed: ${missing.join(", ")}.`);
     console.error('[startup] In the hosting panel open Node.js App > this app > "Run NPM Install", then restart.');
+    process.exit(1);
+  }
+}
+
+/**
+ * Generates the Prisma client for THIS machine when it is missing or stale.
+ * Done here (absolute paths) rather than in an npm "postinstall", because the
+ * hosting panel runs npm from a folder that is not the app root.
+ */
+function ensurePrismaClient() {
+  const schemaPath = path.join(__dirname, "prisma", "schema.prisma");
+  const normalise = (text) => text.replace(/\r\n/g, "\n");
+  try {
+    const clientDir = path.dirname(require.resolve("@prisma/client/package.json"));
+    const generated = path.join(clientDir, "..", "..", ".prisma", "client", "schema.prisma");
+    if (normalise(fs.readFileSync(generated, "utf8")) === normalise(fs.readFileSync(schemaPath, "utf8"))) return;
+  } catch {
+    // not generated yet - fall through and generate
+  }
+  console.log("[startup] generating the Prisma client...");
+  const prismaCli = require.resolve("prisma/build/index.js");
+  const result = spawnSync(process.execPath, [prismaCli, "generate", "--schema", schemaPath], {
+    stdio: "inherit",
+    env: process.env,
+    timeout: 180000,
+  });
+  if (result.status !== 0) {
+    console.error("[startup] prisma generate failed - refusing to start.");
     process.exit(1);
   }
 }
@@ -70,6 +99,7 @@ async function runSeed() {
 
 async function main() {
   assertDependenciesInstalled();
+  ensurePrismaClient();
   runMigrations();
   await runSeed();
 
