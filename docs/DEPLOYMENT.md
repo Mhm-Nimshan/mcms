@@ -109,24 +109,23 @@ gh secret set FTP_SERVER   --body "uranium.da.hostns.io"
 gh secret set FTP_USERNAME --body "mosquedeploy@infinicodex.com"
 gh secret set FTP_PASSWORD            # prompts — paste the FTP password
 gh variable set FTP_SERVER_DIR --body "/"
-gh variable set FTP_SECURITY   --body "loose"      # read the note below first
 ```
 
 - `FTP_SERVER` must be **`uranium.da.hostns.io`** (the name on the server's TLS certificate),
   not `ftp.infinicodex.com`.
 - `FTP_SERVER_DIR` is `/` because the FTP account is already rooted at `mosque-app`.
   It must start and end with `/`.
-- **`FTP_SECURITY` — a decision for you.** I tested the host's FTPS: the connection is
+- **`FTP_SECURITY` — optional, defaults to `loose`.** I tested the host's FTPS: the connection is
   encrypted, but the server sends **only its own certificate, without the Let's Encrypt
   intermediate** (the DirectAdmin panel on port 2222 sends the full chain; the FTP service
   on port 21 doesn't). Strict verification therefore fails for every client, including
   GitHub Actions. `loose` still **encrypts** the upload (passwords and files can't be read
   off the wire) but doesn't **authenticate the server**, so an attacker who could
   actively intercept GitHub→host traffic could impersonate it. That is a small risk, but
-  it is the weaker setting, so it is opt-in rather than the default.  
+  it is the weaker setting, so the deploy log prints a warning every time it is in use.  
   **Best fix:** ask the host to include the intermediate certificate in the FTP service's
-  TLS chain, then run `gh variable set FTP_SECURITY --body "strict"` (or delete the variable).
-  Skipping this variable makes the FTP step fail with a certificate error, never silently.
+  TLS chain, then set the repository variable `FTP_SECURITY` to `strict`.
+  Setting it to `strict` before the host fixes the chain makes the FTP step fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`.
 
 Never put these values in the repository or in a workflow file.
 
@@ -293,7 +292,7 @@ in `mosque-app`), and the *Actions* run for deploy problems.
 
 | Symptom | Cause / fix |
 |---|---|
-| Actions: FTP step fails with `unable to verify the first certificate` / `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | The host's FTP service sends an incomplete certificate chain — set `FTP_SECURITY=loose` (step 6) or have the host fix the chain. |
+| Actions: FTP step fails with `unable to verify the first certificate` / `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | You (or a variable) set `FTP_SECURITY=strict` while the host's FTP service still sends an incomplete certificate chain. Delete the variable (default `loose`) until the host fixes the chain. |
 | Actions: FTP step fails with a **hostname mismatch** error | `FTP_SERVER` must be `uranium.da.hostns.io`, not `ftp.infinicodex.com`. |
 | Actions: FTP step can't connect / times out | Confirm the account and password in DirectAdmin; the host must allow FTP (port 21) from GitHub's runners. |
 | Site still shows "This is a placeholder…" | Step 4: delete `index.html` from the web root. |

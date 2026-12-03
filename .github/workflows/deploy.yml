@@ -15,10 +15,11 @@ concurrency:
   group: production-deploy
   cancel-in-progress: false
 
-# FTP_SECURITY (repository variable): "strict" verifies the server's TLS certificate;
-# "loose" encrypts but does NOT verify it. uranium.da.hostns.io currently sends an
-# incomplete certificate chain on port 21 (leaf only, no intermediate), so strict is
-# rejected until the host fixes that - see docs/DEPLOYMENT.md, step 6.
+# FTP_SECURITY (repository variable, default "loose"): "strict" verifies the server's
+# TLS certificate; "loose" still ENCRYPTS but does not verify who answers.
+# uranium.da.hostns.io currently sends an incomplete certificate chain on port 21
+# (leaf only, no intermediate), so strict is rejected (UNABLE_TO_VERIFY_LEAF_SIGNATURE)
+# until the host fixes that. Then set FTP_SECURITY=strict - see docs/DEPLOYMENT.md.
 
 jobs:
   verify:
@@ -32,6 +33,15 @@ jobs:
     environment: production # secrets may live on the repo or on this environment
 
     steps:
+      - name: Show FTP TLS verification mode
+        env:
+          FTP_SECURITY: ${{ vars.FTP_SECURITY || 'loose' }}
+        run: |
+          echo "FTP TLS certificate verification: $FTP_SECURITY"
+          if [ "$FTP_SECURITY" != "strict" ]; then
+            echo "::warning title=FTPS server certificate is not verified::The upload is encrypted, but the host's incomplete certificate chain means the server is not authenticated. Ask the host to fix it, then set the repository variable FTP_SECURITY to strict."
+          fi
+
       - name: Download the verified bundle
         uses: actions/download-artifact@v4
         with:
@@ -49,7 +59,7 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
           port: 21
-          security: ${{ vars.FTP_SECURITY || 'strict' }}
+          security: ${{ vars.FTP_SECURITY || 'loose' }}
           local-dir: deploy-bundle/
           server-dir: ${{ vars.FTP_SERVER_DIR || '/' }}
           state-name: .ftp-deploy-sync-state.json
@@ -68,7 +78,7 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
           port: 21
-          security: ${{ vars.FTP_SECURITY || 'strict' }}
+          security: ${{ vars.FTP_SECURITY || 'loose' }}
           local-dir: deploy-bundle/tmp/
           server-dir: ${{ format('{0}tmp/', vars.FTP_SERVER_DIR || '/') }}
           state-name: .ftp-deploy-sync-state-restart.json
