@@ -5,6 +5,8 @@ Target: **https://mosque.infinicodex.com** on the host `uranium.da.hostns.io`
 
 ## How it fits together
 
+
+
 ```
 git push main ──► GitHub Actions
                    ├─ ci.yml      build · apply migrations to a throwaway MySQL ·
