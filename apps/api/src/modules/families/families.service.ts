@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Family, HomeOwnershipType, Prisma, RelationshipType, SeparationReason, UtilityType } from "@prisma/client";
+import { Family, HomeOwnershipType, Prisma, RelationshipType, SeparationReason } from "@prisma/client";
 import * as QRCode from "qrcode";
-import { AUDIT_ACTIONS, normalizeNameForMatch } from "@mcms/shared";
+import { AUDIT_ACTIONS, normalizeNameForMatch, type UtilityType } from "@mcms/shared";
 import { Env } from "../../config/env.schema";
 import { ExtendedTransactionClient, PrismaService } from "../../common/prisma/prisma.service";
 import { SequenceService } from "../../common/prisma/sequence.service";
@@ -15,6 +15,15 @@ import { AuthenticatedUser } from "../auth/types/jwt-payload.type";
 import { FamilyRegistrationDto } from "./dto/family-registration.dto";
 import { LinkMemberDto } from "./dto/link-member.dto";
 import { FamilyProfileEntity, FamilySummaryEntity, FamilyUtilitiesReportEntity } from "./entities/family.entity";
+
+/**
+ * `FamilyFinancialProfile.utilities` / `.appliances` are JSON columns (MySQL has
+ * no scalar lists). Reads come back as `Prisma.JsonValue`, so narrow them to a
+ * clean string array, dropping anything that isn't a string.
+ */
+function jsonToStringArray(value: Prisma.JsonValue | null | undefined): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
 
 @Injectable()
 export class FamiliesService {
@@ -475,8 +484,8 @@ export class FamiliesService {
               family.financialProfile.monthlyIncome.toNumber() -
               family.financialProfile.monthlyExpenditure.toNumber(),
             homeOwnership: family.financialProfile.homeOwnership,
-            utilities: family.financialProfile.utilities,
-            appliances: family.financialProfile.appliances,
+            utilities: jsonToStringArray(family.financialProfile.utilities) as UtilityType[],
+            appliances: jsonToStringArray(family.financialProfile.appliances),
           }
         : null,
       members: family.members.map((m) => ({
@@ -530,7 +539,9 @@ export class FamiliesService {
       ...(opts.search
         ? {
             OR: [
-              { registrationCode: { contains: opts.search, mode: "insensitive" } },
+              // No `mode: "insensitive"` on MySQL: the utf8mb4_unicode_ci collation already
+              // compares case-insensitively.
+              { registrationCode: { contains: opts.search } },
               {
                 members: {
                   some: {
@@ -578,10 +589,10 @@ export class FamiliesService {
   /**
    * Filterable report over each family's recorded utilities/appliances
    * (FamilyFinancialProfile). `utilities` is an AND filter (a family must
-   * have every selected utility) applied in the DB via `hasEvery`;
-   * `appliances` is a case-insensitive "has an appliance containing this
-   * text" AND filter across keywords, applied in-memory since appliances is
-   * free-text (no fixed vocabulary to index against).
+   * have every selected utility) and `appliances` is a case-insensitive "has
+   * an appliance containing this text" AND filter across keywords. Both are
+   * stored as JSON arrays (MySQL has no scalar lists / `hasEvery`), so they're
+   * applied in-memory; `homeOwnership` is still filtered in the DB.
    */
   async listUtilitiesReport(
     mosqueId: string,
@@ -597,7 +608,6 @@ export class FamiliesService {
     const pageSize = opts.pageSize && opts.pageSize > 0 ? Math.min(opts.pageSize, 100) : 20;
 
     const financialFilters: Prisma.FamilyFinancialProfileWhereInput = {};
-    if (opts.utilities && opts.utilities.length > 0) financialFilters.utilities = { hasEvery: opts.utilities };
     if (opts.homeOwnership) financialFilters.homeOwnership = opts.homeOwnership;
     const hasFinancialFilter = Object.keys(financialFilters).length > 0;
 
@@ -620,12 +630,15 @@ export class FamiliesService {
       },
     });
 
+    const requiredUtilities = opts.utilities ?? [];
     const applianceKeywords = (opts.appliances ?? []).map((a) => a.trim().toLowerCase()).filter(Boolean);
     const filtered =
-      applianceKeywords.length === 0
+      requiredUtilities.length === 0 && applianceKeywords.length === 0
         ? families
         : families.filter((f) => {
-            const applianceNames = (f.financialProfile?.appliances ?? []).map((a) => a.toLowerCase());
+            const haveUtilities = jsonToStringArray(f.financialProfile?.utilities);
+            if (!requiredUtilities.every((u) => haveUtilities.includes(u))) return false;
+            const applianceNames = jsonToStringArray(f.financialProfile?.appliances).map((a) => a.toLowerCase());
             return applianceKeywords.every((keyword) => applianceNames.some((name) => name.includes(keyword)));
           });
 
@@ -641,8 +654,8 @@ export class FamiliesService {
           gnDivisionName: f.address?.gnDivision.name ?? null,
           homeOwnership: f.financialProfile?.homeOwnership ?? null,
           monthlyIncome: f.financialProfile ? f.financialProfile.monthlyIncome.toNumber() : null,
-          utilities: f.financialProfile?.utilities ?? [],
-          appliances: f.financialProfile?.appliances ?? [],
+          utilities: jsonToStringArray(f.financialProfile?.utilities) as UtilityType[],
+          appliances: jsonToStringArray(f.financialProfile?.appliances),
         }),
     );
 

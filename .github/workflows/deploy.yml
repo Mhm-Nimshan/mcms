@@ -1,0 +1,88 @@
+name: Deploy to production
+
+# Every push to main builds, verifies and deploys https://mosque.infinicodex.com.
+# Can also be run by hand from the Actions tab (workflow_dispatch).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys at once, and never cancel one half-way through an upload.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+# FTP_SECURITY (repository variable): "strict" verifies the server's TLS certificate;
+# "loose" encrypts but does NOT verify it. uranium.da.hostns.io currently sends an
+# incomplete certificate chain on port 21 (leaf only, no intermediate), so strict is
+# rejected until the host fixes that - see docs/DEPLOYMENT.md, step 6.
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Upload to the host over FTPS
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production # secrets may live on the repo or on this environment
+
+    steps:
+      - name: Download the verified bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: deploy-bundle
+          path: deploy-bundle
+
+      # Everything except tmp/ first. tmp/restart.txt is what makes the host
+      # restart the app, so it must go LAST - otherwise the app could restart
+      # while files are still half uploaded.
+      - name: Upload application files
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          security: ${{ vars.FTP_SECURITY || 'strict' }}
+          local-dir: deploy-bundle/
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/' }}
+          state-name: .ftp-deploy-sync-state.json
+          log-level: standard
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            tmp/**
+
+      - name: Restart the app
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          security: ${{ vars.FTP_SECURITY || 'strict' }}
+          local-dir: deploy-bundle/tmp/
+          server-dir: ${{ format('{0}tmp/', vars.FTP_SERVER_DIR || '/') }}
+          state-name: .ftp-deploy-sync-state-restart.json
+          log-level: minimal
+
+      # Set the repository variable SITE_URL (e.g. https://mosque.infinicodex.com)
+      # once the first manual start works; until then this step is skipped.
+      - name: Smoke-test the live site
+        if: ${{ vars.SITE_URL != '' }}
+        run: |
+          echo "Waiting for ${{ vars.SITE_URL }}/api/v1/health ..."
+          curl --fail --silent --show-error \
+               --retry 12 --retry-delay 10 --retry-all-errors --retry-connrefused \
+               "${{ vars.SITE_URL }}/api/v1/health"
+          echo
+          curl --fail --silent --show-error --output /dev/null --write-out "login page: HTTP %{http_code}\n" \
+               --retry 3 --retry-delay 5 "${{ vars.SITE_URL }}/login"

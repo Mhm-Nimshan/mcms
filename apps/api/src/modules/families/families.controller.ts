@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from "@nestjs/common";
 import { Response } from "express";
-import { HomeOwnershipType, Role, UtilityType } from "@prisma/client";
+import { HomeOwnershipType, Role } from "@prisma/client";
+import type { UtilityType } from "@mcms/shared";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";

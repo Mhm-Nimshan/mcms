@@ -7,20 +7,20 @@ personal data.
 
 ## Stack
 
-- **API** (`apps/api`): NestJS, Prisma/PostgreSQL, Passport/JWT (httpOnly
+- **API** (`apps/api`): NestJS, Prisma/MySQL, Passport/JWT (httpOnly
   cookies, access+refresh rotation), class-validator DTOs, RBAC guards.
 - **Web** (`apps/web`): Next.js (App Router), Tailwind CSS v4, shadcn/ui-style
   components, TanStack Query v5, React Hook Form + Zod.
 - **Shared** (`packages/shared`): enums, NIC/phone normalization, and Zod
   schemas used by both the frontend forms and (as the source of truth for
   enum values) the backend DTOs.
-- **Database**: PostgreSQL via Docker Compose.
+- **Database**: MySQL 8 (MariaDB-compatible). Docker Compose locally; the host's MySQL in production.
 
 ## One-time setup
 
 ```bash
 pnpm install
-docker compose up -d                    # Postgres on :5433, Adminer on :8081
+docker compose up -d                    # MySQL on :3307, Adminer on :8081
 cp .env.example apps/api/.env           # then fill in real secrets (see below)
 pnpm --filter @mcms/shared run build
 pnpm --filter @mcms/api exec prisma migrate dev
@@ -47,7 +47,10 @@ pnpm --filter @mcms/api run dev     # http://localhost:4100/api/v1
 pnpm --filter @mcms/web run dev     # http://localhost:3000
 ```
 
-Seeded demo accounts (password `Password123!` for all):
+Seeded demo accounts (password `Password123!` for all). **Local development only** -
+never run `prisma:seed` against a live database; production uses `npm run seed`
+(see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)), which takes the admin's password
+from the environment:
 
 | Email | Role |
 |---|---|
@@ -56,6 +59,20 @@ Seeded demo accounts (password `Password123!` for all):
 | officer@mcms.local | REGISTRATION_OFFICER |
 | finance@mcms.local | FINANCE_OFFICER |
 | viewer@mcms.local | VIEWER |
+
+## Deploying (DirectAdmin / any Node host + MySQL)
+
+Pushing to `main` builds, verifies and deploys to https://mosque.infinicodex.com
+through GitHub Actions. **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** is the
+step-by-step guide: one-time hosting setup, GitHub secrets, going live, day-to-day
+releases, rollback and troubleshooting.
+
+- `.github/workflows/ci.yml` - builds everything, applies the migrations to a
+  throwaway MySQL, boots the real deploy bundle and exercises login/UI/API.
+- `.github/workflows/deploy.yml` - uploads that same verified bundle over FTPS.
+- `deploy/server.js` - production entry: one Node process serves the Next.js UI
+  and the NestJS API (`/api/v1`) on one domain.
+- `scripts/` - `assemble-deploy.mjs`, `smoke-test-bundle.mjs`, `generate-secrets.mjs`.
 
 ## Architecture notes
 
@@ -80,6 +97,10 @@ Seeded demo accounts (password `Password123!` for all):
 - **Immutable ledger**: `CollectionPayment` and `CashTransaction` rows are
   never deleted, only transitioned to `CANCELLED`/`REVERSED` with a linked
   reversing entry for the ledger side.
+- **MySQL specifics**: scalar lists (`utilities`, `appliances`) are JSON columns,
+  filtered in application code; free-text and ciphertext columns carry explicit
+  `@db.Text`/`@db.VarChar`; tables are `utf8mb4` so Sinhala/Tamil/Arabic names
+  store correctly. Case-insensitive search relies on the `utf8mb4_unicode_ci` collation.
 - **Multi-tenancy**: every operational model carries `mosqueId`; controllers
   resolve it via `resolveMosqueId(user, explicitMosqueId?)` — most roles
   belong to one mosque, `SUPER_ADMIN` can act on any mosque via an explicit

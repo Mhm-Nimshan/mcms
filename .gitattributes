@@ -1,0 +1,4 @@
+# Prisma records a checksum of every migration file. Keep them byte-identical on
+# Windows checkouts (CRLF) and the Linux CI runner / deploy host (LF).
+apps/api/prisma/migrations/**/*.sql text eol=lf
+apps/api/prisma/migrations/migration_lock.toml text eol=lf

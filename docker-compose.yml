@@ -1,21 +1,22 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: mcms-postgres
+  mysql:
+    image: mysql:8.0
+    container_name: mcms-mysql
     restart: unless-stopped
+    # utf8mb4 so Sinhala/Tamil/Arabic names and emoji store correctly.
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
-      POSTGRES_USER: mcms
-      POSTGRES_PASSWORD: mcms_dev_password
-      POSTGRES_DB: mcms
+      MYSQL_ROOT_PASSWORD: mcms_root_dev_password
+      MYSQL_DATABASE: mcms
     ports:
-      - "5433:5432"
+      - "3307:3306"
     volumes:
-      - mcms_postgres_data:/var/lib/postgresql/data
+      - mcms_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mcms -d mcms"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pmcms_root_dev_password --silent"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 20
 
   adminer:
     image: adminer:latest
@@ -23,8 +24,10 @@ services:
     restart: unless-stopped
     ports:
       - "8081:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: mysql
     depends_on:
-      - postgres
+      - mysql
 
 volumes:
-  mcms_postgres_data:
+  mcms_mysql_data:

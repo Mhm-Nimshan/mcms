@@ -40,7 +40,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     await this.client.$connect();
-    this.logger.log("Connected to PostgreSQL");
+    this.logger.log("Connected to MySQL");
   }
 
   async onModuleDestroy(): Promise<void> {

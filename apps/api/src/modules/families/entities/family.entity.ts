@@ -3,8 +3,8 @@ import {
   EducationCategory,
   HomeOwnershipType,
   RelationshipType,
-  UtilityType,
 } from "@prisma/client";
+import type { UtilityType } from "@mcms/shared";
 import { PersonEntity } from "../../persons/entities/person.entity";
 import { WelfareRecordEntity } from "../../welfare/entities/welfare-record.entity";
 

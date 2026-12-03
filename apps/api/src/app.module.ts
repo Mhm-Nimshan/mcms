@@ -19,6 +19,7 @@ import { DocumentsModule } from "./modules/documents/documents.module";
 import { CollectionsModule } from "./modules/collections/collections.module";
 import { FinanceModule } from "./modules/finance/finance.module";
 import { AuditModule } from "./modules/audit/audit.module";
+import { HealthModule } from "./modules/health/health.module";
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { AuditModule } from "./modules/audit/audit.module";
     CollectionsModule,
     FinanceModule,
     AuditModule,
+    HealthModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

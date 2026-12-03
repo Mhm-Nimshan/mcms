@@ -1,5 +1,6 @@
-import { HomeOwnershipType, UtilityType } from "@prisma/client";
-import { IsArray, IsEnum, IsNumber, IsString, Min } from "class-validator";
+import { HomeOwnershipType } from "@prisma/client";
+import { UTILITY_TYPES, UtilityType } from "@mcms/shared";
+import { IsArray, IsEnum, IsIn, IsNumber, IsString, Min } from "class-validator";
 
 /** Step 3: Financials & Housing Facilities. */
 export class FamilyFinancialsDto {
@@ -15,7 +16,7 @@ export class FamilyFinancialsDto {
   homeOwnership!: HomeOwnershipType;
 
   @IsArray()
-  @IsEnum(UtilityType, { each: true })
+  @IsIn(UTILITY_TYPES, { each: true })
   utilities!: UtilityType[];
 
   @IsArray()

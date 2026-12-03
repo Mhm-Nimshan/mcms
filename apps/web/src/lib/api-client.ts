@@ -21,8 +21,21 @@ interface RequestOptions {
   _isRetry?: boolean;
 }
 
+/**
+ * `NEXT_PUBLIC_API_URL` is an absolute URL in local development
+ * (http://localhost:4100/api/v1) but a same-origin path in production
+ * (/api/v1, because the API is served from the same domain as the UI), so a
+ * relative value is resolved against the page's origin.
+ */
+function resolveApiBase(): string {
+  const base = API_URL.replace(/\/?$/, "/");
+  if (/^https?:\/\//i.test(base)) return base;
+  const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
+  return new URL(base, origin).toString();
+}
+
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
-  const url = new URL(path.replace(/^\//, ""), `${API_URL.replace(/\/?$/, "/")}`);
+  const url = new URL(path.replace(/^\//, ""), resolveApiBase());
   const merged = { ...query };
   if (merged.mosqueId === undefined) {
     const activeMosqueId = getActiveMosqueId();

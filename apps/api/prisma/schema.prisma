@@ -1,4 +1,8 @@
-// Mosque Community Management System — database schema.
+// Mosque Community Management System — database schema (MySQL / MariaDB).
+//
+// MySQL notes: Prisma's default `String` is VARCHAR(191), so free-text and
+// ciphertext columns carry an explicit @db.Text / @db.VarChar. Scalar lists
+// (`String[]`, enum lists) don't exist in MySQL and are stored as JSON arrays.
 // Enum string values MUST match packages/shared/src/enums.ts exactly.
 
 generator client {
@@ -6,7 +10,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -56,14 +60,6 @@ enum HomeOwnershipType {
   RENTED
   LIVING_WITH_FAMILY
   OTHER
-}
-
-enum UtilityType {
-  ELECTRICITY
-  WATER
-  TOILET
-  GAS
-  INTERNET
 }
 
 enum EducationCategory {
@@ -124,7 +120,7 @@ model Mosque {
   id             String   @id @default(uuid())
   name           String
   registrationNo String?
-  address        String?
+  address        String?  @db.Text
   phone          String?
   email          String?
   createdAt      DateTime @default(now())
@@ -208,11 +204,11 @@ model Person {
   areaName       String?
 
   // --- Encrypted fields (AES-256-GCM ciphertext blobs; see EncryptionService) ---
-  nicEncrypted            String
-  contactNumberEncrypted  String
-  whatsappNumberEncrypted String?
-  monthlyIncomeEncrypted  String?
-  medicalNotesEncrypted   String?
+  nicEncrypted            String  @db.VarChar(255)
+  contactNumberEncrypted  String  @db.VarChar(255)
+  whatsappNumberEncrypted String? @db.VarChar(255)
+  monthlyIncomeEncrypted  String? @db.VarChar(255)
+  medicalNotesEncrypted   String? @db.Text
 
   // --- Blind indexes (HMAC-SHA256) for exact-match lookup without decrypting ---
   nicHash   String @unique
@@ -242,7 +238,7 @@ model Family {
   mosque           Mosque   @relation(fields: [mosqueId], references: [id])
   registrationCode String   @unique // FAM-YYYY-XXXXXX
   isActive         Boolean  @default(true)
-  notes            String?
+  notes            String?  @db.Text
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -263,7 +259,7 @@ model Family {
 
 // Application layer guarantees at most one isCurrent=true row per personId
 // (enforced inside the atomic family-transfer transaction) — not expressible
-// as a Postgres partial unique index via the Prisma schema DSL directly.
+// as a partial unique index via the Prisma schema DSL directly.
 model FamilyMember {
   id               String            @id @default(uuid())
   familyId         String
@@ -276,7 +272,7 @@ model FamilyMember {
   dateJoined       DateTime          @default(now())
   dateLeft         DateTime?
   separationReason SeparationReason?
-  separationNotes  String?
+  separationNotes  String?           @db.Text
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -297,7 +293,7 @@ model FamilyHistory {
   newFamilyId      String
   newFamily        Family           @relation("NewFamily", fields: [newFamilyId], references: [id])
   reason           SeparationReason
-  notes            String?
+  notes            String?          @db.Text
   approvedById     String
   approvedBy       User             @relation("ApprovedBy", fields: [approvedById], references: [id])
   createdAt        DateTime         @default(now())
@@ -315,7 +311,7 @@ model FamilyAddress {
   gnDivision   GnDivision @relation(fields: [gnDivisionId], references: [id])
   dsDivision   String
   district     String
-  houseAddress String
+  houseAddress String     @db.Text
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -333,8 +329,10 @@ model FamilyFinancialProfile {
   monthlyIncome      Decimal           @db.Decimal(12, 2)
   monthlyExpenditure Decimal           @db.Decimal(12, 2)
   homeOwnership      HomeOwnershipType
-  utilities          UtilityType[]
-  appliances         String[]
+  // JSON arrays (MySQL has no scalar lists): UtilityType[] (see UTILITY_TYPES in
+  // @mcms/shared, validated in FamilyFinancialsDto) and string[].
+  utilities          Json
+  appliances         Json
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -350,7 +348,7 @@ model EducationRequirement {
   personId        String
   person          Person            @relation(fields: [personId], references: [id])
   category        EducationCategory
-  details         String?
+  details         String?           @db.Text
   requestedAmount Decimal?          @db.Decimal(12, 2)
   isFulfilled     Boolean           @default(false)
   createdAt       DateTime          @default(now())
@@ -370,7 +368,7 @@ model WelfareRecord {
   category       WelfareCategory
   severity       WelfareSeverity?
   // Encrypted like Person.medicalNotesEncrypted — sensitive welfare notes.
-  notesEncrypted String?
+  notesEncrypted String?          @db.Text
   isActive       Boolean          @default(true)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
@@ -391,11 +389,11 @@ model Document {
   personId         String?
   person           Person?          @relation(fields: [personId], references: [id], onDelete: SetNull)
   category         DocumentCategory
-  originalFilename String
+  originalFilename String           @db.VarChar(255)
   storedFilename   String
   mimeType         String
   sizeBytes        Int
-  description      String?
+  description      String?          @db.Text
   uploadedById     String
   uploadedBy       User             @relation("UploadedBy", fields: [uploadedById], references: [id])
   createdAt        DateTime         @default(now())
@@ -446,10 +444,10 @@ model CollectionPayment {
   paymentMethod    PaymentMethod
   status           PaymentStatus  @default(COMPLETED)
   paidAt           DateTime       @default(now())
-  notes            String?
+  notes            String?        @db.Text
   collectedById    String
   collectedBy      User           @relation("CollectedBy", fields: [collectedById], references: [id])
-  cancelledReason  String?
+  cancelledReason  String?        @db.Text
   cancelledAt      DateTime?
 
   // A REVERSED payment is linked to the reversing entry (a new, negative-effect
@@ -545,7 +543,7 @@ model CashTransaction {
   creditAccount       Account            @relation("CreditAccount", fields: [creditAccountId], references: [id])
   amount              Decimal            @db.Decimal(12, 2)
   date                DateTime           @default(now())
-  description         String
+  description         String             @db.Text
   isInternalTransfer  Boolean            @default(false)
   collectionPaymentId String?
   collectionPayment   CollectionPayment? @relation(fields: [collectionPaymentId], references: [id])
@@ -575,7 +573,7 @@ model DailyCashClosing {
   totalPayments  Decimal  @db.Decimal(12, 2)
   closingBalance Decimal  @db.Decimal(12, 2)
   isLocked       Boolean  @default(true)
-  notes          String?
+  notes          String?  @db.Text
   closedById     String
   closedBy       User     @relation("ClosedBy", fields: [closedById], references: [id])
   createdAt      DateTime @default(now())

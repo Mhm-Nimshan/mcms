@@ -1,0 +1,96 @@
+name: CI
+
+# Runs on every pull request and every non-main push. deploy.yml also calls it
+# (workflow_call) so the exact bundle that passes here is the one that ships.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, migrate on MySQL, smoke-test the bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: mcms_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      # CI-only throwaway database; not a secret.
+      DATABASE_URL: mysql://root:ci_root_password@127.0.0.1:3306/mcms_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @mcms/shared run build
+
+      - name: Validate schema and generate Prisma client
+        working-directory: apps/api
+        run: |
+          pnpm exec prisma validate
+          pnpm exec prisma generate
+
+      - name: Build API
+        run: pnpm --filter @mcms/api run build
+
+      - name: Build web
+        run: pnpm --filter @mcms/web run build
+
+      - name: Assemble deploy bundle
+        run: node scripts/assemble-deploy.mjs --lock
+
+      # Uploaded BEFORE node_modules is installed into it, so the artifact is
+      # exactly what the host receives. Hidden files must be included: the
+      # Next.js build lives in web/.next.
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-bundle
+          path: deploy-bundle/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # What the host does on first deploy: `npm install` (incl. prisma generate).
+      - name: Install bundle dependencies (as the host will)
+        working-directory: deploy-bundle
+        run: npm ci --no-audit --no-fund
+
+      # Boots server.js with RUN_MIGRATIONS + RUN_SEED against the empty CI
+      # database: proves migrations apply from scratch, the seed works, the UI
+      # and API answer on one port, and login/cookies/proxy behave.
+      - name: Smoke-test the bundle
+        run: node scripts/smoke-test-bundle.mjs
+
+      # The smoke test migrated mcms_ci via the bundle's own startup path;
+      # confirm that result is identical to what schema.prisma describes.
+      - name: Check migrations match schema.prisma (no drift)
+        working-directory: apps/api
+        run: pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
