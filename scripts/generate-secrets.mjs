@@ -8,7 +8,7 @@
  * KEY=value pair into the host's "Node.js App > Environment variables" screen.
  *
  * Generate once. Re-running produces different values, and:
- *   - changing JWT_*/COOKIE_SECRET signs every user out (harmless);
+ *   - changing the JWT secrets or COOKIE_SECRET signs every user out (harmless);
  *   - changing ENCRYPTION_KEYS_JSON / BLIND_INDEX_SECRET makes already-stored
  *     NIC numbers, phone numbers, incomes and medical notes UNREADABLE and
  *     breaks duplicate-detection. Back these two up somewhere safe (a password
