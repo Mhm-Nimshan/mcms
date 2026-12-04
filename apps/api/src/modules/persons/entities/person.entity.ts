@@ -19,7 +19,7 @@ export class PersonEntity {
   @Expose() mosqueId!: string;
   @Expose() fullName!: string;
   @Expose() gender!: Gender;
-  @Expose() dob!: Date;
+  @Expose() dob!: Date | null;
   @Expose() maritalStatus!: MaritalStatus | null;
   @Expose() areaName!: string | null;
   @Expose() createdAt!: Date;

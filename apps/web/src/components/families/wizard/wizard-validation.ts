@@ -9,9 +9,6 @@ export function validatePersonDraft(draft: PersonDraft): Partial<Record<keyof Pe
   if (!draft.nic || !isValidNic(draft.nic)) {
     errors.nic = "Enter a valid NIC (9 digits + V/X, or 12 digits)";
   }
-  if (!draft.dob) {
-    errors.dob = "Date of birth is required";
-  }
   if (!draft.contactNumber || !isValidSriLankanPhone(draft.contactNumber)) {
     errors.contactNumber = "Enter a valid Sri Lankan phone number";
   }
