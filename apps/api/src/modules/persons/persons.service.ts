@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { normalizeNameForMatch } from "@mcms/shared";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -86,6 +86,22 @@ export class PersonsService {
 
   async update(mosqueId: string, id: string, dto: UpdatePersonDto): Promise<PersonEntity> {
     await this.findByIdOrThrow(mosqueId, id);
+
+    // NIC / contact number are optional for ordinary members but never for a
+    // current head of household, so clearing them on a head is refused.
+    const clearsNic = dto.nic !== undefined && !dto.nic;
+    const clearsContact = dto.contactNumber !== undefined && !dto.contactNumber;
+    if (clearsNic || clearsContact) {
+      const headship = await this.prisma.client.familyMember.findFirst({
+        where: { personId: id, isHead: true, isCurrent: true },
+      });
+      if (headship) {
+        throw new BadRequestException(
+          "NIC and contact number cannot be removed from a head of household",
+        );
+      }
+    }
+
     const data = this.cryptoMapper.toUpdateData(dto);
     try {
       const person = await this.prisma.client.person.update({ where: { id }, data });

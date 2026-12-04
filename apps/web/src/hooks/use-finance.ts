@@ -91,3 +91,26 @@ export function useCreateDailyClosing() {
     },
   });
 }
+
+export interface UpdateCashTransactionInput {
+  id: string;
+  debitAccountId?: string;
+  creditAccountId?: string;
+  amount?: number;
+  date?: string;
+  description?: string;
+  isInternalTransfer?: boolean;
+}
+
+export function useUpdateCashTransaction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateCashTransactionInput) =>
+      apiClient.patch<CashTransaction>(`finance/cash-transactions/${id}`, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["cash-transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-book"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+    },
+  });
+}

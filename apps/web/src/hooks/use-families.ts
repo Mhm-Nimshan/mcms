@@ -67,3 +67,27 @@ export function useLinkToExistingFamily() {
     },
   });
 }
+
+export interface UpdateFamilyInput {
+  notes?: string;
+  isActive?: boolean;
+  address?: { gnDivisionName: string; dsDivision: string; district: string; houseAddress: string };
+  financials?: {
+    monthlyIncome: number;
+    monthlyExpenditure: number;
+    homeOwnership: string;
+    utilities: string[];
+    appliances: string[];
+  };
+}
+
+export function useUpdateFamily(familyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateFamilyInput) => apiClient.patch<FamilyProfile>(`families/${familyId}`, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["families"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+    },
+  });
+}

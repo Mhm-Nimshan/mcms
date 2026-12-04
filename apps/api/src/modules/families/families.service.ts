@@ -14,6 +14,7 @@ import { AuditService } from "../audit/audit.service";
 import { AuthenticatedUser } from "../auth/types/jwt-payload.type";
 import { FamilyRegistrationDto } from "./dto/family-registration.dto";
 import { LinkMemberDto } from "./dto/link-member.dto";
+import { UpdateFamilyDto } from "./dto/update-family.dto";
 import { FamilyProfileEntity, FamilySummaryEntity, FamilyUtilitiesReportEntity } from "./entities/family.entity";
 
 /**
@@ -446,6 +447,110 @@ export class FamiliesService {
     const webOrigin = this.config.get("WEB_ORIGIN", { infer: true });
     const profileUrl = `${webOrigin.replace(/\/$/, "")}/families/${family.id}`;
     return QRCode.toBuffer(profileUrl, { type: "png", width: 320, margin: 1, errorCorrectionLevel: "M" });
+  }
+
+  /**
+   * Edits a registered family's own details (notes, active flag, address,
+   * financial profile). A section that is present replaces that section.
+   * Runs in one transaction with an audit entry holding before/after values.
+   */
+  async updateFamily(
+    mosqueId: string,
+    familyId: string,
+    dto: UpdateFamilyDto,
+    actingUser: AuthenticatedUser,
+  ): Promise<FamilyProfileEntity> {
+    await this.prisma.client.$transaction(async (tx) => {
+      const include = { address: { include: { gnDivision: true } }, financialProfile: true };
+      const before = await tx.family.findFirst({ where: { id: familyId, mosqueId }, include });
+      if (!before) throw new NotFoundException("Family not found");
+
+      if (dto.notes !== undefined || dto.isActive !== undefined) {
+        await tx.family.update({
+          where: { id: familyId },
+          data: {
+            ...(dto.notes !== undefined ? { notes: dto.notes.trim() || null } : {}),
+            ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+          },
+        });
+      }
+
+      if (dto.address) {
+        const gnDivisionName = dto.address.gnDivisionName.trim();
+        const gnDivision = await tx.gnDivision.upsert({
+          where: { mosqueId_name: { mosqueId, name: gnDivisionName } },
+          update: {},
+          create: {
+            mosqueId,
+            name: gnDivisionName,
+            dsDivision: dto.address.dsDivision,
+            district: dto.address.district,
+          },
+        });
+        const addressData = {
+          gnDivisionId: gnDivision.id,
+          dsDivision: dto.address.dsDivision,
+          district: dto.address.district,
+          houseAddress: dto.address.houseAddress,
+        };
+        await tx.familyAddress.upsert({
+          where: { familyId },
+          update: addressData,
+          create: { familyId, ...addressData },
+        });
+      }
+
+      if (dto.financials) {
+        const financialData = {
+          monthlyIncome: dto.financials.monthlyIncome,
+          monthlyExpenditure: dto.financials.monthlyExpenditure,
+          homeOwnership: dto.financials.homeOwnership,
+          utilities: dto.financials.utilities,
+          appliances: dto.financials.appliances,
+        };
+        await tx.familyFinancialProfile.upsert({
+          where: { familyId },
+          update: financialData,
+          create: { familyId, ...financialData },
+        });
+      }
+
+      const after = await tx.family.findFirst({ where: { id: familyId }, include });
+
+      const snapshot = (f: typeof before | null) =>
+        f && {
+          notes: f.notes,
+          isActive: f.isActive,
+          address: f.address && {
+            gnDivision: f.address.gnDivision.name,
+            dsDivision: f.address.dsDivision,
+            district: f.address.district,
+            houseAddress: f.address.houseAddress,
+          },
+          financials: f.financialProfile && {
+            monthlyIncome: f.financialProfile.monthlyIncome.toNumber(),
+            monthlyExpenditure: f.financialProfile.monthlyExpenditure.toNumber(),
+            homeOwnership: f.financialProfile.homeOwnership,
+            utilities: f.financialProfile.utilities,
+            appliances: f.financialProfile.appliances,
+          },
+        };
+
+      await this.audit.record(
+        {
+          mosqueId,
+          actorId: actingUser.userId,
+          action: AUDIT_ACTIONS.UPDATE,
+          entityType: "Family",
+          entityId: familyId,
+          beforeState: snapshot(before),
+          afterState: snapshot(after),
+        },
+        tx,
+      );
+    });
+
+    return this.getProfile(mosqueId, familyId);
   }
 
   async getProfile(mosqueId: string, familyId: string): Promise<FamilyProfileEntity> {

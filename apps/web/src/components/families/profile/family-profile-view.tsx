@@ -1,6 +1,8 @@
 "use client";
 
 import { useFamilyProfile } from "@/hooks/use-families";
+import { useCurrentUser } from "@/hooks/use-auth";
+import { FAMILY_EDIT_ROLES, hasRole } from "@/lib/permissions";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,9 +13,11 @@ import { DuesTab } from "./dues-tab";
 import { WelfareTab } from "./welfare-tab";
 import { AuditTab } from "./audit-tab";
 import { QrCodeDialog } from "./qr-code-dialog";
+import { EditFamilyDialog } from "./edit-family-dialog";
 
 export function FamilyProfileView({ familyId }: { familyId: string }) {
   const { data: family, isLoading, error } = useFamilyProfile(familyId);
+  const { data: user } = useCurrentUser();
 
   if (isLoading) {
     return (
@@ -38,7 +42,8 @@ export function FamilyProfileView({ familyId }: { familyId: string }) {
         <span className="text-sm text-muted-foreground">
           Registered {new Date(family.createdAt).toLocaleDateString()}
         </span>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          {hasRole(user?.role, FAMILY_EDIT_ROLES) && <EditFamilyDialog family={family} />}
           <QrCodeDialog familyId={family.id} registrationCode={family.registrationCode} />
         </div>
       </div>
