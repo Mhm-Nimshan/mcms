@@ -10,8 +10,8 @@ export interface PersonPlaintextInput {
   dob?: Date | null;
   maritalStatus?: MaritalStatus | null;
   areaName?: string | null;
-  nic: string;
-  contactNumber: string;
+  nic?: string | null;
+  contactNumber?: string | null;
   whatsappNumber?: string | null;
   monthlyIncome?: number | null;
   medicalNotes?: string | null;
@@ -40,10 +40,14 @@ export class PersonCryptoMapper {
       dob: input.dob ?? null,
       maritalStatus: input.maritalStatus ?? null,
       areaName: input.areaName ?? null,
-      nicEncrypted: this.encryption.encrypt(input.nic, "nic"),
-      nicHash: this.blindIndex.hashNic(input.nic),
-      contactNumberEncrypted: this.encryption.encrypt(input.contactNumber, "contactNumber"),
-      phoneHash: this.blindIndex.hashPhone(input.contactNumber),
+      // NIC / contact are optional for non-head members: store NULL (not "")
+      // so the unique nicHash index never sees a shared empty value.
+      nicEncrypted: input.nic ? this.encryption.encrypt(input.nic, "nic") : null,
+      nicHash: input.nic ? this.blindIndex.hashNic(input.nic) : null,
+      contactNumberEncrypted: input.contactNumber
+        ? this.encryption.encrypt(input.contactNumber, "contactNumber")
+        : null,
+      phoneHash: input.contactNumber ? this.blindIndex.hashPhone(input.contactNumber) : null,
       whatsappNumberEncrypted: this.encryption.encryptNullable(
         input.whatsappNumber,
         "whatsappNumber",
@@ -69,12 +73,14 @@ export class PersonCryptoMapper {
     if (input.areaName !== undefined) data.areaName = input.areaName;
 
     if (input.nic !== undefined) {
-      data.nicEncrypted = this.encryption.encrypt(input.nic, "nic");
-      data.nicHash = this.blindIndex.hashNic(input.nic);
+      data.nicEncrypted = input.nic ? this.encryption.encrypt(input.nic, "nic") : null;
+      data.nicHash = input.nic ? this.blindIndex.hashNic(input.nic) : null;
     }
     if (input.contactNumber !== undefined) {
-      data.contactNumberEncrypted = this.encryption.encrypt(input.contactNumber, "contactNumber");
-      data.phoneHash = this.blindIndex.hashPhone(input.contactNumber);
+      data.contactNumberEncrypted = input.contactNumber
+        ? this.encryption.encrypt(input.contactNumber, "contactNumber")
+        : null;
+      data.phoneHash = input.contactNumber ? this.blindIndex.hashPhone(input.contactNumber) : null;
     }
     if (input.whatsappNumber !== undefined) {
       data.whatsappNumberEncrypted = this.encryption.encryptNullable(

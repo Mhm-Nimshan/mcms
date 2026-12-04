@@ -19,13 +19,13 @@ export function FamilyTreeTab({ family }: { family: FamilyProfile }) {
                 {!member.isCurrent && <Badge variant="secondary">Former member</Badge>}
               </div>
               <p className="text-sm text-muted-foreground">
-                NIC {member.person.nic} · {member.person.gender}
+                {member.person.nic ? `NIC ${member.person.nic} · ` : ""}{member.person.gender}
                 {member.person.dob ? ` · ${new Date(member.person.dob).toLocaleDateString()}` : ""}
                 {member.person.areaName ? ` · ${member.person.areaName}` : ""}
               </p>
             </div>
             <div className="text-sm text-muted-foreground">
-              <p>Contact: {member.person.contactNumber}</p>
+              {member.person.contactNumber && <p>Contact: {member.person.contactNumber}</p>}
               <p>Joined: {new Date(member.dateJoined).toLocaleDateString()}</p>
             </div>
           </CardContent>

@@ -22,16 +22,23 @@ export const optionalPhoneSchema = z
   .optional()
   .or(z.literal(""));
 
+const emptyToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v);
+
+/** NIC / contact are optional for non-head members; validated only when given.
+ * The head of household is required to have both (see familyRegistrationSchema). */
+export const optionalNicSchema = z.preprocess(emptyToUndefined, nicSchema.optional());
+export const optionalContactSchema = z.preprocess(emptyToUndefined, phoneSchema.optional());
+
 /** New-person capture form, used for the head of household or any new dependent. */
 export const personInputSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required"),
-  nic: nicSchema,
+  nic: optionalNicSchema,
   gender: z.enum(GENDERS),
   // Optional: the form sends "" or omits it when unknown.
   dob: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.date().optional()),
   maritalStatus: z.enum(MARITAL_STATUSES).optional(),
   areaName: z.string().trim().max(200).optional(),
-  contactNumber: phoneSchema,
+  contactNumber: optionalContactSchema,
   whatsappNumber: optionalPhoneSchema,
   monthlyIncome: z.coerce.number().nonnegative().optional(),
   medicalNotes: z.string().trim().max(2000).optional(),

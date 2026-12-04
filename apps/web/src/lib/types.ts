@@ -40,8 +40,8 @@ export interface PersonResponse {
   dob: string | null;
   maritalStatus: MaritalStatus | null;
   areaName: string | null;
-  nic: string;
-  contactNumber: string;
+  nic: string | null;
+  contactNumber: string | null;
   whatsappNumber: string | null;
   monthlyIncome: number | string | null;
   medicalNotes: string | null;

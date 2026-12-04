@@ -227,6 +227,13 @@ export class FamiliesService {
 
       // --- Step 1: head of household ---
       if (dto.headOfHousehold.mode === "NEW") {
+        // NIC and contact number are optional for other members, never for the head.
+        const headInput = dto.headOfHousehold.person!;
+        if (!headInput.nic || !headInput.contactNumber) {
+          throw new BadRequestException(
+            "NIC and contact number are required for the head of household",
+          );
+        }
         const created = await tx.person.create({
           data: this.personCrypto.toCreateData(mosqueId, dto.headOfHousehold.person!),
         });
