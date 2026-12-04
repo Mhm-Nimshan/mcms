@@ -65,7 +65,7 @@ export function ExistingPersonModal({
 
         <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
           <p className="font-medium">{result.person.fullName}</p>
-          <p className="text-muted-foreground">NIC: {result.person.nic}</p>
+          <p className="text-muted-foreground">NIC: {result.person.nic ?? "—"}</p>
           {result.currentFamily ? (
             <p className="mt-1">
               Belongs to <Badge variant="secondary">{result.currentFamily.registrationCode}</Badge>

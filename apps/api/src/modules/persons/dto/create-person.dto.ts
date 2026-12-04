@@ -20,11 +20,12 @@ export class CreatePersonDto {
 
   /** Accepts either NIC format; validated for shape here, canonicalized for
    * blind-index matching by PersonCryptoMapper / BlindIndexService. */
+  @IsOptional()
   @IsString()
   @Matches(/^(\d{9}[vVxX]|\d{12})$/, {
     message: "nic must be 9 digits + V/X, or 12 digits",
   })
-  nic!: string;
+  nic?: string;
 
   @IsEnum(Gender)
   gender!: Gender;
@@ -43,8 +44,9 @@ export class CreatePersonDto {
   @MaxLength(200)
   areaName?: string;
 
+  @IsOptional()
   @IsString()
-  contactNumber!: string;
+  contactNumber?: string;
 
   @IsOptional()
   @IsString()

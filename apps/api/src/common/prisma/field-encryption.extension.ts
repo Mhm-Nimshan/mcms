@@ -24,13 +24,13 @@ export function createFieldEncryptionExtension(encryption: EncryptionService) {
         nic: {
           needs: { nicEncrypted: true },
           compute(person) {
-            return encryption.decrypt(person.nicEncrypted, "nic");
+            return encryption.decryptNullable(person.nicEncrypted, "nic");
           },
         },
         contactNumber: {
           needs: { contactNumberEncrypted: true },
           compute(person) {
-            return encryption.decrypt(person.contactNumberEncrypted, "contactNumber");
+            return encryption.decryptNullable(person.contactNumberEncrypted, "contactNumber");
           },
         },
         whatsappNumber: {

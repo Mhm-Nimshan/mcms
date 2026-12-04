@@ -1,20 +1,28 @@
 import { isValidNic, isValidSriLankanPhone } from "@mcms/shared";
 import type { PersonDraft } from "./wizard-types";
 
-export function validatePersonDraft(draft: PersonDraft): Partial<Record<keyof PersonDraft, string>> {
+/** `head` (default): NIC and contact number are mandatory.
+ * `member`: only full name (+ gender, which always has a value) are mandatory;
+ * NIC / contact number are validated for format only when filled in. */
+export function validatePersonDraft(
+  draft: PersonDraft,
+  role: "head" | "member" = "head",
+): Partial<Record<keyof PersonDraft, string>> {
   const errors: Partial<Record<keyof PersonDraft, string>> = {};
+  const nic = draft.nic.trim();
+  const phone = draft.contactNumber.trim();
   if (!draft.fullName.trim() || draft.fullName.trim().length < 2) {
     errors.fullName = "Full name is required";
   }
-  if (!draft.nic || !isValidNic(draft.nic)) {
+  if (role === "head" ? !nic || !isValidNic(nic) : nic && !isValidNic(nic)) {
     errors.nic = "Enter a valid NIC (9 digits + V/X, or 12 digits)";
   }
-  if (!draft.contactNumber || !isValidSriLankanPhone(draft.contactNumber)) {
+  if (role === "head" ? !phone || !isValidSriLankanPhone(phone) : phone && !isValidSriLankanPhone(phone)) {
     errors.contactNumber = "Enter a valid Sri Lankan phone number";
   }
   return errors;
 }
 
-export function isPersonDraftValid(draft: PersonDraft): boolean {
-  return Object.keys(validatePersonDraft(draft)).length === 0;
+export function isPersonDraftValid(draft: PersonDraft, role: "head" | "member" = "head"): boolean {
+  return Object.keys(validatePersonDraft(draft, role)).length === 0;
 }

@@ -108,7 +108,10 @@ export const documentsStepSchema = z.object({
 
 // --- Full wizard submission (Steps 1-8) ---
 export const familyRegistrationSchema = z.object({
-  headOfHousehold: personRefSchema,
+  headOfHousehold: personRefSchema.refine(
+    (ref) => ref.mode === "EXISTING" || (!!ref.person.nic && !!ref.person.contactNumber),
+    { message: "NIC and contact number are required for the head of household" },
+  ),
   address: familyAddressSchema,
   financials: familyFinancialsSchema,
   members: familyMembersStepSchema.shape.members,

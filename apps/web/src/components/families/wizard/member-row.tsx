@@ -130,6 +130,7 @@ export function MemberRow({
         {mode === "NEW" && member.ref.mode === "NEW" && (
           <PersonFormFields
             value={member.ref.person}
+            role="member"
             onChange={(person) => onChange({ ...member, ref: { mode: "NEW", person } })}
           />
         )}

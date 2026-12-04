@@ -4,12 +4,12 @@ import type { PersonDraft, WizardState } from "./wizard-types";
 function personDraftToInput(draft: PersonDraft) {
   return {
     fullName: draft.fullName,
-    nic: draft.nic,
+    nic: draft.nic.trim() || undefined,
     gender: draft.gender,
     dob: draft.dob || undefined,
     maritalStatus: draft.maritalStatus,
     areaName: draft.areaName || undefined,
-    contactNumber: draft.contactNumber,
+    contactNumber: draft.contactNumber.trim() || undefined,
     whatsappNumber: draft.whatsappNumber || undefined,
     monthlyIncome: draft.monthlyIncome,
     medicalNotes: draft.medicalNotes || undefined,

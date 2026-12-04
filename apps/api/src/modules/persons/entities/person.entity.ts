@@ -27,11 +27,11 @@ export class PersonEntity {
 
   @Expose()
   @MaskForRoles<string>(UNMASKED_SENSITIVE_DATA_ROLES, maskNic)
-  nic!: string;
+  nic!: string | null;
 
   @Expose()
   @MaskForRoles<string>(UNMASKED_SENSITIVE_DATA_ROLES, maskPhone)
-  contactNumber!: string;
+  contactNumber!: string | null;
 
   @Expose()
   @MaskForRoles<string>(UNMASKED_SENSITIVE_DATA_ROLES, maskPhone)

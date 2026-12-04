@@ -204,15 +204,15 @@ model Person {
   areaName       String?
 
   // --- Encrypted fields (AES-256-GCM ciphertext blobs; see EncryptionService) ---
-  nicEncrypted            String  @db.VarChar(255)
-  contactNumberEncrypted  String  @db.VarChar(255)
+  nicEncrypted            String? @db.VarChar(255)
+  contactNumberEncrypted  String? @db.VarChar(255)
   whatsappNumberEncrypted String? @db.VarChar(255)
   monthlyIncomeEncrypted  String? @db.VarChar(255)
   medicalNotesEncrypted   String? @db.Text
 
   // --- Blind indexes (HMAC-SHA256) for exact-match lookup without decrypting ---
-  nicHash   String @unique
-  phoneHash String
+  nicHash   String? @unique
+  phoneHash String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

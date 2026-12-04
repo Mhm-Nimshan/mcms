@@ -20,7 +20,10 @@ export function PersonFormFields({
   value,
   onChange,
   errors,
+  role = "head",
 }: {
+  /** "member": NIC and contact number are optional (only name + gender required). */
+  role?: "head" | "member";
   value: PersonDraft;
   onChange: (next: PersonDraft) => void;
   errors?: Partial<Record<keyof PersonDraft, string>>;
@@ -48,7 +51,7 @@ export function PersonFormFields({
       </div>
 
       <div>
-        <Label>NIC</Label>
+        <Label>{role === "member" ? "NIC (optional)" : "NIC"}</Label>
         <Input
           className="mt-1"
           placeholder="199012345678 or 901234567V"
@@ -105,7 +108,7 @@ export function PersonFormFields({
       </div>
 
       <div>
-        <Label>Contact number</Label>
+        <Label>{role === "member" ? "Contact number (optional)" : "Contact number"}</Label>
         <Input
           className="mt-1"
           placeholder="07XXXXXXXX"

@@ -44,7 +44,7 @@ export function StepMembers({
   function handleContinue() {
     for (const member of members) {
       if (member.ref.mode === "NEW") {
-        const errors = validatePersonDraft(member.ref.person);
+        const errors = validatePersonDraft(member.ref.person, "member");
         if (Object.keys(errors).length > 0) {
           toast.error(`Please complete all required fields for ${member.ref.person.fullName || "a new member"}`);
           return;
