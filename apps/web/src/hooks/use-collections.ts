@@ -80,3 +80,26 @@ export function useCancelCollectionPayment() {
     },
   });
 }
+
+export interface UpdateCollectionPaymentInput {
+  id: string;
+  collectionTypeId?: string;
+  amount?: number;
+  paymentMethod?: string;
+  paidAt?: string;
+  notes?: string;
+}
+
+export function useUpdateCollectionPayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: UpdateCollectionPaymentInput) =>
+      apiClient.patch<CollectionPayment>(`collections/payments/${id}`, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["collection-payments"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-book"] });
+      queryClient.invalidateQueries({ queryKey: ["audit-logs"] });
+    },
+  });
+}

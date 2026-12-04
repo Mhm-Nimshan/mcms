@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AuditModule } from "../audit/audit.module";
 import { AccountsController } from "./accounts.controller";
 import { AccountsService } from "./accounts.service";
 import { CashTransactionsController } from "./cash-transactions.controller";
@@ -9,6 +10,7 @@ import { DailyCashClosingController } from "./daily-cash-closing.controller";
 import { DailyCashClosingService } from "./daily-cash-closing.service";
 
 @Module({
+  imports: [AuditModule],
   controllers: [
     AccountsController,
     CashTransactionsController,

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { Role } from "@prisma/client";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -7,6 +7,7 @@ import { AuthenticatedUser } from "../auth/types/jwt-payload.type";
 import { resolveMosqueId } from "../../common/tenancy/resolve-mosque-id.util";
 import { CashTransactionsService } from "./cash-transactions.service";
 import { CreateCashTransactionDto } from "./dto/create-cash-transaction.dto";
+import { UpdateCashTransactionDto } from "./dto/update-cash-transaction.dto";
 
 @Controller("finance/cash-transactions")
 @UseGuards(RolesGuard)
@@ -47,6 +48,18 @@ export class CashTransactionsController {
     @Query("mosqueId") mosqueId?: string,
   ) {
     return this.cashTransactions.create(resolveMosqueId(user, mosqueId), dto, user.userId);
+  }
+
+  /** Admin correction of a manual transaction (audited, day-lock enforced). */
+  @Patch(":id")
+  @Roles(Role.SUPER_ADMIN, Role.MOSQUE_ADMIN)
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateCashTransactionDto,
+    @Query("mosqueId") mosqueId?: string,
+  ) {
+    return this.cashTransactions.update(resolveMosqueId(user, mosqueId), id, dto, user);
   }
 
   @Post(":id/reverse")

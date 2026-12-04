@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { RotateCcw } from "lucide-react";
+import { Pencil, RotateCcw } from "lucide-react";
 import type { Role } from "@mcms/shared";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useCashTransactions, useReverseCashTransaction } from "@/hooks/use-finance";
@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NewTransactionDialog } from "./new-transaction-dialog";
+import { EditTransactionDialog, isTransactionEditable } from "./edit-transaction-dialog";
+import { LEDGER_EDIT_ROLES, hasRole } from "@/lib/permissions";
 
 const FINANCE_ROLES: Role[] = ["SUPER_ADMIN", "MOSQUE_ADMIN", "FINANCE_OFFICER"];
 const PAGE_SIZE = 20;
@@ -45,6 +47,8 @@ export function TransactionsTab() {
   const [page, setPage] = useState(1);
   const [newOpen, setNewOpen] = useState(false);
   const [reverseTarget, setReverseTarget] = useState<CashTransaction | null>(null);
+  const [editTarget, setEditTarget] = useState<CashTransaction | null>(null);
+  const canEdit = hasRole(user?.role, LEDGER_EDIT_ROLES);
 
   const { data, isLoading } = useCashTransactions({ page, pageSize: PAGE_SIZE });
   const reverse = useReverseCashTransaction();
@@ -115,6 +119,12 @@ export function TransactionsTab() {
                   </TableCell>
                   {canManage && (
                     <TableCell>
+                      {canEdit && isTransactionEditable(t) && (
+                        <Button variant="ghost" size="sm" onClick={() => setEditTarget(t)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                      )}
                       {t.status === "COMPLETED" && (
                         <Button variant="ghost" size="sm" onClick={() => setReverseTarget(t)}>
                           <RotateCcw className="h-3.5 w-3.5" />
@@ -152,6 +162,9 @@ export function TransactionsTab() {
       </Card>
 
       {canManage && <NewTransactionDialog open={newOpen} onOpenChange={setNewOpen} />}
+      {canEdit && (
+        <EditTransactionDialog transaction={editTarget} onOpenChange={(open) => !open && setEditTarget(null)} />
+      )}
 
       <Dialog open={!!reverseTarget} onOpenChange={(open) => !open && setReverseTarget(null)}>
         <DialogContent>

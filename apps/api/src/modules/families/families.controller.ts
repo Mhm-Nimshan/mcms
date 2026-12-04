@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import { Response } from "express";
 import { HomeOwnershipType, Role } from "@prisma/client";
 import type { UtilityType } from "@mcms/shared";
@@ -11,6 +11,7 @@ import { FamiliesService } from "./families.service";
 import { FamilyRegistrationDto } from "./dto/family-registration.dto";
 import { LinkMemberDto } from "./dto/link-member.dto";
 import { CreateNewHouseholdDto } from "./dto/create-new-household.dto";
+import { UpdateFamilyDto } from "./dto/update-family.dto";
 
 @Controller("families")
 @UseGuards(RolesGuard)
@@ -115,6 +116,18 @@ export class FamiliesController {
       dto,
       user.userId,
     );
+  }
+
+  /** Edit a registered family's notes / active flag / address / financials. */
+  @Patch(":id")
+  @Roles(Role.SUPER_ADMIN, Role.MOSQUE_ADMIN, Role.REGISTRATION_OFFICER)
+  update(
+    @Param("id") familyId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateFamilyDto,
+    @Query("mosqueId") mosqueId?: string,
+  ) {
+    return this.families.updateFamily(resolveMosqueId(user, mosqueId), familyId, dto, user);
   }
 
   /** The intercept modal's "Link to Existing Family" action. */

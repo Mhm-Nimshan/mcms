@@ -212,6 +212,8 @@ export interface CashTransaction {
   description: string;
   isInternalTransfer: boolean;
   status: PaymentStatus;
+  collectionPaymentId?: string | null;
+  reversalOfId?: string | null;
 }
 
 export interface CashBookEntry {

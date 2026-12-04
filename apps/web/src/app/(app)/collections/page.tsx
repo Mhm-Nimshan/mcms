@@ -15,6 +15,8 @@ import {
   type PaymentStatus,
 } from "@mcms/shared";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { LEDGER_EDIT_ROLES, hasRole } from "@/lib/permissions";
+import { EditPaymentDialog } from "@/components/collections/edit-payment-dialog";
 import { useFamilies } from "@/hooks/use-families";
 import {
   useCancelCollectionPayment,
@@ -110,6 +112,7 @@ function asResolver<T extends Record<string, unknown>>(resolver: unknown): Resol
 export default function CollectionsPage() {
   const { data: currentUser } = useCurrentUser();
   const canManageTypes = currentUser?.role === "SUPER_ADMIN" || currentUser?.role === "MOSQUE_ADMIN";
+  const canEditPayments = hasRole(currentUser?.role, LEDGER_EDIT_ROLES);
 
   const [statusFilter, setStatusFilter] = useState<"ALL" | PaymentStatus>("ALL");
   const [page, setPage] = useState(1);
@@ -125,6 +128,7 @@ export default function CollectionsPage() {
   const [recordOpen, setRecordOpen] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<CollectionPayment | null>(null);
+  const [editTarget, setEditTarget] = useState<CollectionPayment | null>(null);
   const [receiptTarget, setReceiptTarget] = useState<CollectionPayment | null>(null);
 
   return (
@@ -222,6 +226,11 @@ export default function CollectionsPage() {
                           View receipt
                         </Button>
                       )}
+                      {payment.status === "COMPLETED" && canEditPayments && (
+                        <Button variant="outline" size="sm" onClick={() => setEditTarget(payment)}>
+                          Edit
+                        </Button>
+                      )}
                       {payment.status === "COMPLETED" && (
                         <Button variant="outline" size="sm" onClick={() => setCancelTarget(payment)}>
                           Cancel
@@ -263,6 +272,9 @@ export default function CollectionsPage() {
         payment={cancelTarget}
         onOpenChange={(open) => !open && setCancelTarget(null)}
       />
+      {canEditPayments && (
+        <EditPaymentDialog payment={editTarget} onOpenChange={(open) => !open && setEditTarget(null)} />
+      )}
       <ReceiptDialog payment={receiptTarget} onOpenChange={(open) => !open && setReceiptTarget(null)} />
     </div>
   );

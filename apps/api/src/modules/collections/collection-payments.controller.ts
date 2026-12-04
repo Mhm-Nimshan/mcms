@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { PaymentStatus, Role } from "@prisma/client";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -8,6 +8,7 @@ import { resolveMosqueId } from "../../common/tenancy/resolve-mosque-id.util";
 import { CollectionPaymentsService } from "./collection-payments.service";
 import { CreateCollectionPaymentDto } from "./dto/create-collection-payment.dto";
 import { CancelCollectionPaymentDto } from "./dto/cancel-collection-payment.dto";
+import { UpdateCollectionPaymentDto } from "./dto/update-collection-payment.dto";
 
 @Controller("collections/payments")
 @UseGuards(RolesGuard)
@@ -80,6 +81,18 @@ export class CollectionPaymentsController {
     @Query("mosqueId") mosqueId?: string,
   ) {
     return this.collectionPayments.create(resolveMosqueId(user, mosqueId), dto, user.userId);
+  }
+
+  /** Admin correction of a completed payment (audited; ledger entry kept in sync). */
+  @Patch(":id")
+  @Roles(Role.SUPER_ADMIN, Role.MOSQUE_ADMIN)
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: UpdateCollectionPaymentDto,
+    @Query("mosqueId") mosqueId?: string,
+  ) {
+    return this.collectionPayments.update(resolveMosqueId(user, mosqueId), id, dto, user);
   }
 
   @Post(":id/cancel")

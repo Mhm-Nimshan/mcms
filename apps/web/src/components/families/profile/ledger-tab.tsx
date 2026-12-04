@@ -1,4 +1,11 @@
+import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { useCollectionPaymentsByFamily } from "@/hooks/use-collection-payments";
+import { useCurrentUser } from "@/hooks/use-auth";
+import { LEDGER_EDIT_ROLES, hasRole } from "@/lib/permissions";
+import type { CollectionPayment } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { EditPaymentDialog } from "@/components/collections/edit-payment-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -18,6 +25,9 @@ function formatCurrency(value: number) {
 
 export function LedgerTab({ familyId }: { familyId: string }) {
   const { data, isLoading } = useCollectionPaymentsByFamily(familyId);
+  const { data: user } = useCurrentUser();
+  const canEdit = hasRole(user?.role, LEDGER_EDIT_ROLES);
+  const [editTarget, setEditTarget] = useState<CollectionPayment | null>(null);
 
   if (isLoading) return <Skeleton className="h-40 w-full" />;
 
@@ -26,6 +36,7 @@ export function LedgerTab({ familyId }: { familyId: string }) {
   }
 
   return (
+    <>
     <Table>
       <TableHeader>
         <TableRow>
@@ -35,6 +46,7 @@ export function LedgerTab({ familyId }: { familyId: string }) {
           <TableHead>Method</TableHead>
           <TableHead>Receipt</TableHead>
           <TableHead>Status</TableHead>
+          {canEdit && <TableHead />}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -58,9 +70,23 @@ export function LedgerTab({ familyId }: { familyId: string }) {
                 {payment.status}
               </Badge>
             </TableCell>
+            {canEdit && (
+              <TableCell>
+                {payment.status === "COMPLETED" && (
+                  <Button variant="ghost" size="sm" onClick={() => setEditTarget(payment)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                )}
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
     </Table>
+    {canEdit && (
+      <EditPaymentDialog payment={editTarget} onOpenChange={(open) => !open && setEditTarget(null)} />
+    )}
+    </>
   );
 }

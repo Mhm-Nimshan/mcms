@@ -1,7 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentStatus, Prisma, Role } from "@prisma/client";
+import { AUDIT_ACTIONS } from "@mcms/shared";
 import { ExtendedPrismaClient, ExtendedTransactionClient, PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
+import { AuthenticatedUser } from "../auth/types/jwt-payload.type";
 import { CreateCashTransactionDto } from "./dto/create-cash-transaction.dto";
+import { UpdateCashTransactionDto } from "./dto/update-cash-transaction.dto";
 import { toDateOnly } from "./utils/date-only.util";
 
 type CashTransactionWithAccounts = Prisma.CashTransactionGetPayload<{
@@ -18,7 +22,91 @@ export interface ListCashTransactionsFilters {
 
 @Injectable()
 export class CashTransactionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /**
+   * Admin correction of a manual COMPLETED transaction (accounts, amount,
+   * date, description). Reversal entries, already reversed/cancelled rows
+   * and ledger entries that belong to a collection payment are refused (the
+   * latter must be edited via the payment so the two never disagree). A
+   * closed-and-locked day is only editable by SUPER_ADMIN. Audited.
+   */
+  async update(mosqueId: string, id: string, dto: UpdateCashTransactionDto, actingUser: AuthenticatedUser) {
+    return this.prisma.client.$transaction(async (tx) => {
+      const original = await tx.cashTransaction.findFirst({ where: { id, mosqueId } });
+      if (!original) throw new NotFoundException("Cash transaction not found");
+      if (original.status !== PaymentStatus.COMPLETED) {
+        throw new BadRequestException(
+          `Only COMPLETED transactions can be edited (current status: ${original.status})`,
+        );
+      }
+      if (original.reversalOfId) {
+        throw new BadRequestException("A reversal entry cannot be edited");
+      }
+      if (original.collectionPaymentId) {
+        throw new BadRequestException(
+          "This entry was posted by a collection payment - edit the payment instead",
+        );
+      }
+
+      const debitAccountId = dto.debitAccountId ?? original.debitAccountId;
+      const creditAccountId = dto.creditAccountId ?? original.creditAccountId;
+      if (debitAccountId === creditAccountId) {
+        throw new BadRequestException("debitAccountId and creditAccountId must be different accounts");
+      }
+      const [debitAccount, creditAccount] = await Promise.all([
+        tx.account.findFirst({ where: { id: debitAccountId, mosqueId } }),
+        tx.account.findFirst({ where: { id: creditAccountId, mosqueId } }),
+      ]);
+      if (!debitAccount) throw new NotFoundException("Debit account not found");
+      if (!creditAccount) throw new NotFoundException("Credit account not found");
+
+      const newDate = dto.date ?? original.date;
+      if (actingUser.role !== Role.SUPER_ADMIN) {
+        await this.assertDateNotLocked(mosqueId, original.date, tx);
+        if (dto.date) await this.assertDateNotLocked(mosqueId, newDate, tx);
+      }
+
+      const updated = await tx.cashTransaction.update({
+        where: { id },
+        data: {
+          debitAccountId,
+          creditAccountId,
+          amount: dto.amount ?? original.amount.toNumber(),
+          date: newDate,
+          description: dto.description ?? original.description,
+          isInternalTransfer: dto.isInternalTransfer ?? original.isInternalTransfer,
+        },
+        include: { debitAccount: true, creditAccount: true },
+      });
+
+      const snapshot = (t: { debitAccountId: string; creditAccountId: string; amount: Prisma.Decimal; date: Date; description: string; isInternalTransfer: boolean }) => ({
+        debitAccountId: t.debitAccountId,
+        creditAccountId: t.creditAccountId,
+        amount: t.amount.toNumber(),
+        date: t.date,
+        description: t.description,
+        isInternalTransfer: t.isInternalTransfer,
+      });
+      await this.audit.record(
+        {
+          mosqueId,
+          actorId: actingUser.userId,
+          action: AUDIT_ACTIONS.UPDATE,
+          entityType: "CashTransaction",
+          entityId: id,
+          beforeState: snapshot(original),
+          afterState: snapshot(updated),
+        },
+        tx,
+      );
+
+      return this.toDto(updated);
+    });
+  }
 
   /**
    * Throws ConflictException if `date`'s cash book is already closed &
