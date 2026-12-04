@@ -6,7 +6,7 @@ function personDraftToInput(draft: PersonDraft) {
     fullName: draft.fullName,
     nic: draft.nic,
     gender: draft.gender,
-    dob: draft.dob,
+    dob: draft.dob || undefined,
     maritalStatus: draft.maritalStatus,
     areaName: draft.areaName || undefined,
     contactNumber: draft.contactNumber,

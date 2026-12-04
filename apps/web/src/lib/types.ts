@@ -37,7 +37,7 @@ export interface PersonResponse {
   mosqueId: string;
   fullName: string;
   gender: Gender;
-  dob: string;
+  dob: string | null;
   maritalStatus: MaritalStatus | null;
   areaName: string | null;
   nic: string;

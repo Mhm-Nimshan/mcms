@@ -27,7 +27,8 @@ export const personInputSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required"),
   nic: nicSchema,
   gender: z.enum(GENDERS),
-  dob: z.coerce.date(),
+  // Optional: the form sends "" or omits it when unknown.
+  dob: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.date().optional()),
   maritalStatus: z.enum(MARITAL_STATUSES).optional(),
   areaName: z.string().trim().max(200).optional(),
   contactNumber: phoneSchema,

@@ -7,7 +7,7 @@ import { BlindIndexService } from "../../common/encryption/blind-index.service";
 export interface PersonPlaintextInput {
   fullName: string;
   gender: Gender;
-  dob: Date;
+  dob?: Date | null;
   maritalStatus?: MaritalStatus | null;
   areaName?: string | null;
   nic: string;
@@ -37,7 +37,7 @@ export class PersonCryptoMapper {
       fullName: input.fullName,
       normalizedName: normalizeNameForMatch(input.fullName),
       gender: input.gender,
-      dob: input.dob,
+      dob: input.dob ?? null,
       maritalStatus: input.maritalStatus ?? null,
       areaName: input.areaName ?? null,
       nicEncrypted: this.encryption.encrypt(input.nic, "nic"),

@@ -75,7 +75,7 @@ export function PersonFormFields({
       </div>
 
       <div>
-        <Label>Date of birth</Label>
+        <Label>Date of birth (optional)</Label>
         <Input
           type="date"
           className="mt-1"

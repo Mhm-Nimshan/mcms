@@ -29,9 +29,10 @@ export class CreatePersonDto {
   @IsEnum(Gender)
   gender!: Gender;
 
+  @IsOptional()
   @Type(() => Date)
   @IsDate()
-  dob!: Date;
+  dob?: Date;
 
   @IsOptional()
   @IsEnum(MaritalStatus)

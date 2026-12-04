@@ -197,7 +197,7 @@ model Person {
   // fuzzy duplicate-check signal alongside the NIC/phone blind index.
   normalizedName String
   gender         Gender
-  dob            DateTime       @db.Date
+  dob            DateTime?      @db.Date
   maritalStatus  MaritalStatus?
   // Free-text neighborhood/locality name (e.g. "Gonawala", "Saliyapura"),
   // distinct from the family's formal GN Division/DS Division/District.

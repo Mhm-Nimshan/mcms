@@ -61,8 +61,10 @@ export class PersonsService {
   }
 
   /** Fuzzy secondary signal (name+dob) surfaced as a *warning*, never a hard
-   * block — only the NIC blind index is authoritative for "same person". */
-  async findPossibleNameMatches(mosqueId: string, fullName: string, dob: Date) {
+   * block — only the NIC blind index is authoritative for "same person".
+   * Needs a dob to be meaningful, so returns nothing when it is unknown. */
+  async findPossibleNameMatches(mosqueId: string, fullName: string, dob?: Date | null) {
+    if (!dob) return [];
     return this.prisma.client.person.findMany({
       where: { mosqueId, normalizedName: normalizeNameForMatch(fullName), dob },
       take: 5,
